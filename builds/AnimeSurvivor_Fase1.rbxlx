@@ -1,0 +1,5902 @@
+<roblox version="4">
+  <Item class="ReplicatedStorage" referent="0">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="1">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="Folder" referent="2">
+        <Properties>
+          <string name="Name">Catalogs</string>
+        </Properties>
+        <Item class="ModuleScript" referent="3">
+          <Properties>
+            <string name="Name">MoveCatalog</string>
+            <string name="Source"><![CDATA[--!strict
+-- Move Catalog: 12 Signature Moves, Shared Pool Moves, and Signature Fusions.
+-- Phase 0/2 MVP core archetypes marked `mvpReady = true`: orb, beam, wave, strike, chain, vortex.
+
+local GameTypes = require("../GameTypes")
+local GameConstants = require("../GameConstants")
+
+type MoveDef = GameTypes.MoveDef
+type MoveArchetype = GameTypes.MoveArchetype
+
+local S = GameConstants.STUDS_PER_METER
+
+local MVP_ARCHETYPES: { [MoveArchetype]: boolean } = {
+	orb = true,
+	beam = true,
+	wave = true,
+	strike = true,
+	chain = true,
+	vortex = true,
+}
+
+local MOVES_LIST: { MoveDef } = {
+	-- =========================================================================
+	-- 12 SIGNATURE MOVES (1 per MVP character)
+	-- =========================================================================
+	{
+		id = "esfera_espiral",
+		name = "Esfera Espiral",
+		affinity = "Viento",
+		damageClass = "special",
+		archetype = "orb",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = false,
+		basePower = 20,
+		cooldown = 0.85,
+		reachStuds = 18 * S,
+		areaRadiusStuds = 2.6 * S,
+		projSpeedStuds = 16 * S,
+		projectiles = 1,
+		duration = 1.6,
+		knockback = 4.0,
+		status = nil,
+		statusChance = 0,
+		maxLevel = 8,
+		levelPowerStep = 0.18,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "onda_vital",
+		name = "Onda Vital",
+		affinity = "Energia",
+		damageClass = "special",
+		archetype = "beam",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = false,
+		basePower = 26,
+		cooldown = 1.35,
+		reachStuds = 22 * S,
+		areaRadiusStuds = 1.8 * S,
+		projSpeedStuds = 0,
+		projectiles = 1,
+		duration = 0.65,
+		knockback = 3.5,
+		status = nil,
+		statusChance = 0,
+		maxLevel = 8,
+		levelPowerStep = 0.20,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "tajo_fluyente",
+		name = "Tajo Fluyente",
+		affinity = "AguaHielo",
+		damageClass = "physical",
+		archetype = "wave",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = false,
+		basePower = 22,
+		cooldown = 0.95,
+		reachStuds = 14 * S,
+		areaRadiusStuds = 3.2 * S,
+		projSpeedStuds = 14 * S,
+		projectiles = 1,
+		duration = 0.9,
+		knockback = 3.0,
+		status = "wet",
+		statusChance = 0.45,
+		maxLevel = 8,
+		levelPowerStep = 0.18,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "puno_elastico",
+		name = "Puño Elástico",
+		affinity = "Marcial",
+		damageClass = "physical",
+		archetype = "strike",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = false,
+		basePower = 24,
+		cooldown = 0.78,
+		reachStuds = 9 * S,
+		areaRadiusStuds = 3.0 * S,
+		projSpeedStuds = 0,
+		projectiles = 2,
+		duration = 0.25,
+		knockback = 5.5,
+		status = "stun",
+		statusChance = 0.18,
+		maxLevel = 8,
+		levelPowerStep = 0.19,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "luna_cortante",
+		name = "Luna Cortante",
+		affinity = "Espada",
+		damageClass = "physical",
+		archetype = "wave",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = false,
+		basePower = 25,
+		cooldown = 1.05,
+		reachStuds = 17 * S,
+		areaRadiusStuds = 3.4 * S,
+		projSpeedStuds = 19 * S,
+		projectiles = 1,
+		duration = 0.85,
+		knockback = 2.5,
+		status = "curse",
+		statusChance = 0.20,
+		maxLevel = 8,
+		levelPowerStep = 0.19,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "paso_relampago",
+		name = "Paso Relámpago",
+		affinity = "Rayo",
+		damageClass = "physical",
+		archetype = "chain",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = false,
+		basePower = 18,
+		cooldown = 0.82,
+		reachStuds = 16 * S,
+		areaRadiusStuds = 2.0 * S,
+		projSpeedStuds = 28 * S,
+		projectiles = 3,
+		duration = 0.35,
+		knockback = 1.5,
+		status = "paralysis",
+		statusChance = 0.35,
+		maxLevel = 8,
+		levelPowerStep = 0.17,
+		levelCooldownScale = 0.95,
+	},
+	{
+		id = "singularidad",
+		name = "Singularidad",
+		affinity = "Sombra",
+		damageClass = "special",
+		archetype = "vortex",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = false,
+		basePower = 16,
+		cooldown = 1.80,
+		reachStuds = 16 * S,
+		areaRadiusStuds = 5.0 * S,
+		projSpeedStuds = 9 * S,
+		projectiles = 1,
+		duration = 2.4,
+		knockback = -4.0, -- pulls inward
+		status = "curse",
+		statusChance = 0.30,
+		maxLevel = 8,
+		levelPowerStep = 0.18,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "corte_giratorio",
+		name = "Corte Giratorio",
+		affinity = "Espada",
+		damageClass = "physical",
+		archetype = "strike",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = false,
+		basePower = 21,
+		cooldown = 0.72,
+		reachStuds = 6.5 * S,
+		areaRadiusStuds = 4.2 * S,
+		projSpeedStuds = 0,
+		projectiles = 1,
+		duration = 0.30,
+		knockback = 2.5,
+		status = nil,
+		statusChance = 0,
+		maxLevel = 8,
+		levelPowerStep = 0.18,
+		levelCooldownScale = 0.95,
+	},
+	{
+		id = "dagas_umbrias",
+		name = "Dagas Umbrías",
+		affinity = "Sombra",
+		damageClass = "physical",
+		archetype = "orb",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = false,
+		basePower = 16,
+		cooldown = 0.70,
+		reachStuds = 18 * S,
+		areaRadiusStuds = 1.4 * S,
+		projSpeedStuds = 22 * S,
+		projectiles = 2,
+		duration = 1.2,
+		knockback = 1.2,
+		status = "curse",
+		statusChance = 0.25,
+		maxLevel = 8,
+		levelPowerStep = 0.17,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "muro_bitermico",
+		name = "Muro Bitérmico",
+		affinity = "AguaHielo",
+		damageClass = "special",
+		archetype = "wave",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = false,
+		basePower = 20,
+		cooldown = 1.10,
+		reachStuds = 15 * S,
+		areaRadiusStuds = 3.8 * S,
+		projSpeedStuds = 12 * S,
+		projectiles = 1,
+		duration = 1.4,
+		knockback = 2.5,
+		status = "freeze",
+		statusChance = 0.28,
+		maxLevel = 8,
+		levelPowerStep = 0.18,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "tormenta_negra",
+		name = "Tormenta Negra",
+		affinity = "Rayo",
+		damageClass = "special",
+		archetype = "vortex",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = false,
+		basePower = 19,
+		cooldown = 1.55,
+		reachStuds = 15 * S,
+		areaRadiusStuds = 4.6 * S,
+		projSpeedStuds = 10 * S,
+		projectiles = 1,
+		duration = 2.0,
+		knockback = 1.0,
+		status = "paralysis",
+		statusChance = 0.30,
+		maxLevel = 8,
+		levelPowerStep = 0.18,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "patada_cohete",
+		name = "Patada Cohete",
+		affinity = "Fuego",
+		damageClass = "physical",
+		archetype = "strike",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = false,
+		basePower = 23,
+		cooldown = 0.76,
+		reachStuds = 8.5 * S,
+		areaRadiusStuds = 3.2 * S,
+		projSpeedStuds = 0,
+		projectiles = 1,
+		duration = 0.28,
+		knockback = 4.5,
+		status = "burn",
+		statusChance = 0.40,
+		maxLevel = 8,
+		levelPowerStep = 0.19,
+		levelCooldownScale = 0.95,
+	},
+
+	-- =========================================================================
+	-- SHARED POOL MOVES (used across builds & as fusion partners)
+	-- =========================================================================
+	{
+		id = "llama_dragon",
+		name = "Llama del Dragón",
+		affinity = "Fuego",
+		damageClass = "special",
+		archetype = "orb",
+		mvpReady = true,
+		isSignature = false,
+		isFusion = false,
+		basePower = 18,
+		cooldown = 0.80,
+		reachStuds = 18 * S,
+		areaRadiusStuds = 2.2 * S,
+		projSpeedStuds = 18 * S,
+		projectiles = 2,
+		duration = 1.3,
+		knockback = 2.0,
+		status = "burn",
+		statusChance = 0.30,
+		maxLevel = 8,
+		levelPowerStep = 0.18,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "haz_estelar",
+		name = "Haz Estelar",
+		affinity = "Energia",
+		damageClass = "special",
+		archetype = "beam",
+		mvpReady = true,
+		isSignature = false,
+		isFusion = false,
+		basePower = 24,
+		cooldown = 1.25,
+		reachStuds = 20 * S,
+		areaRadiusStuds = 1.6 * S,
+		projSpeedStuds = 0,
+		projectiles = 1,
+		duration = 0.55,
+		knockback = 2.5,
+		status = nil,
+		statusChance = 0,
+		maxLevel = 8,
+		levelPowerStep = 0.19,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "rafaga_cuchilla",
+		name = "Ráfaga Cuchilla",
+		affinity = "Viento",
+		damageClass = "special",
+		archetype = "wave",
+		mvpReady = true,
+		isSignature = false,
+		isFusion = false,
+		basePower = 17,
+		cooldown = 0.88,
+		reachStuds = 16 * S,
+		areaRadiusStuds = 3.0 * S,
+		projSpeedStuds = 17 * S,
+		projectiles = 2,
+		duration = 0.9,
+		knockback = 3.0,
+		status = nil,
+		statusChance = 0,
+		maxLevel = 8,
+		levelPowerStep = 0.17,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "cadena_trueno",
+		name = "Cadena de Trueno",
+		affinity = "Rayo",
+		damageClass = "special",
+		archetype = "chain",
+		mvpReady = true,
+		isSignature = false,
+		isFusion = false,
+		basePower = 19,
+		cooldown = 1.00,
+		reachStuds = 17 * S,
+		areaRadiusStuds = 2.2 * S,
+		projSpeedStuds = 26 * S,
+		projectiles = 3,
+		duration = 0.4,
+		knockback = 1.0,
+		status = "paralysis",
+		statusChance = 0.35,
+		maxLevel = 8,
+		levelPowerStep = 0.18,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "abismo_gravedad",
+		name = "Abismo Gravedad",
+		affinity = "Sombra",
+		damageClass = "special",
+		archetype = "vortex",
+		mvpReady = true,
+		isSignature = false,
+		isFusion = false,
+		basePower = 15,
+		cooldown = 1.75,
+		reachStuds = 15 * S,
+		areaRadiusStuds = 4.8 * S,
+		projSpeedStuds = 8 * S,
+		projectiles = 1,
+		duration = 2.2,
+		knockback = -3.5,
+		status = "root",
+		statusChance = 0.25,
+		maxLevel = 8,
+		levelPowerStep = 0.18,
+		levelCooldownScale = 0.96,
+	},
+	{
+		id = "patada_doble",
+		name = "Patada Doble",
+		affinity = "Marcial",
+		damageClass = "physical",
+		archetype = "strike",
+		mvpReady = true,
+		isSignature = false,
+		isFusion = false,
+		basePower = 19,
+		cooldown = 0.72,
+		reachStuds = 7 * S,
+		areaRadiusStuds = 3.3 * S,
+		projSpeedStuds = 0,
+		projectiles = 2,
+		duration = 0.22,
+		knockback = 3.5,
+		status = nil,
+		statusChance = 0,
+		maxLevel = 8,
+		levelPowerStep = 0.18,
+		levelCooldownScale = 0.96,
+	},
+
+	-- =========================================================================
+	-- STARTER SIGNATURE FUSIONS (3 MVP examples for Pause Tracker)
+	-- =========================================================================
+	{
+		id = "fusion_shuriken_solar",
+		name = "Shuriken Solar",
+		affinity = "Viento",
+		damageClass = "special",
+		archetype = "vortex",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = true,
+		fusionParents = { "esfera_espiral", "llama_dragon" },
+		basePower = 48,
+		cooldown = 1.15,
+		reachStuds = 22 * S,
+		areaRadiusStuds = 6.0 * S,
+		projSpeedStuds = 18 * S,
+		projectiles = 1,
+		duration = 2.0,
+		knockback = 4.0,
+		status = "burn",
+		statusChance = 0.60,
+		maxLevel = 5,
+		levelPowerStep = 0.24,
+		levelCooldownScale = 0.95,
+	},
+	{
+		id = "fusion_destello_final",
+		name = "Destello Final",
+		affinity = "Energia",
+		damageClass = "special",
+		archetype = "beam",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = true,
+		fusionParents = { "onda_vital", "cadena_trueno" },
+		basePower = 58,
+		cooldown = 1.45,
+		reachStuds = 26 * S,
+		areaRadiusStuds = 3.2 * S,
+		projSpeedStuds = 0,
+		projectiles = 1,
+		duration = 0.9,
+		knockback = 6.0,
+		status = "paralysis",
+		statusChance = 0.50,
+		maxLevel = 5,
+		levelPowerStep = 0.25,
+		levelCooldownScale = 0.95,
+	},
+	{
+		id = "fusion_rueda_alba",
+		name = "Rueda del Alba",
+		affinity = "AguaHielo",
+		damageClass = "physical",
+		archetype = "wave",
+		mvpReady = true,
+		isSignature = true,
+		isFusion = true,
+		fusionParents = { "tajo_fluyente", "llama_dragon" },
+		basePower = 52,
+		cooldown = 1.05,
+		reachStuds = 18 * S,
+		areaRadiusStuds = 5.2 * S,
+		projSpeedStuds = 16 * S,
+		projectiles = 2,
+		duration = 1.2,
+		knockback = 4.5,
+		status = "burn",
+		statusChance = 0.50,
+		maxLevel = 5,
+		levelPowerStep = 0.24,
+		levelCooldownScale = 0.95,
+	},
+}
+
+local BY_ID: { [string]: MoveDef } = {}
+local SHARED_POOL: { MoveDef } = {}
+local FUSIONS: { MoveDef } = {}
+
+for _, move in MOVES_LIST do
+	BY_ID[move.id] = move
+	if move.isFusion then
+		table.insert(FUSIONS, move)
+	elseif not move.isSignature then
+		table.insert(SHARED_POOL, move)
+	end
+end
+
+local MoveCatalog = {}
+
+MoveCatalog.ALL = table.freeze(MOVES_LIST)
+MoveCatalog.SHARED_POOL = table.freeze(SHARED_POOL)
+MoveCatalog.FUSIONS = table.freeze(FUSIONS)
+MoveCatalog.MVP_ARCHETYPES = table.freeze(MVP_ARCHETYPES)
+
+function MoveCatalog.get(id: string): MoveDef?
+	return BY_ID[id]
+end
+
+function MoveCatalog.powerAtLevel(move: MoveDef, level: number): number
+	local clamped = math.max(1, math.min(move.maxLevel, math.floor(level)))
+	return move.basePower * (1 + move.levelPowerStep * (clamped - 1))
+end
+
+function MoveCatalog.cooldownAtLevel(move: MoveDef, level: number): number
+	local clamped = math.max(1, math.min(move.maxLevel, math.floor(level)))
+	return move.cooldown * (move.levelCooldownScale ^ (clamped - 1))
+end
+
+function MoveCatalog.findFusionFor(moveA: string, moveB: string): MoveDef?
+	for _, fusion in FUSIONS do
+		local parents = fusion.fusionParents
+		if parents and #parents == 2 then
+			if (parents[1] == moveA and parents[2] == moveB) or (parents[1] == moveB and parents[2] == moveA) then
+				return fusion
+			end
+		end
+	end
+	return nil
+end
+
+return table.freeze(MoveCatalog)
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="4">
+          <Properties>
+            <string name="Name">SpeciesCatalog</string>
+            <string name="Source"><![CDATA[--!strict
+-- MVP Roster Catalog: 12 anime-inspired parody characters (1 per franchise)
+-- Exact mathematical balance: 12 chars x 2 affinities = 24 slots -> each of the 8 affinities appears 3 times.
+-- Obtention split: 3 Starters + 5 Rival/Challenge + 4 Banner (F2P).
+
+local GameTypes = require("../GameTypes")
+
+type SpeciesDef = GameTypes.SpeciesDef
+type Affinity = GameTypes.Affinity
+
+local SPECIES_LIST: { SpeciesDef } = {
+	-- =========================================================================
+	-- 3 STARTERS (Control/Speed, Explosive Assault, Defender/Sustain)
+	-- =========================================================================
+	{
+		id = "kaze",
+		name = "Kaze",
+		archetypeTag = "Ninja del Remolino",
+		role = "Control / Velocidad",
+		obtention = "starter",
+		primaryAffinity = "Viento",
+		secondaryAffinity = "Energia",
+		baseStats = { hp = 78, atk = 84, def = 66, spa = 88, spd = 70, spe = 104 },
+		passiveKey = "shadow_clones",
+		passiveName = "Pasos de Clon",
+		passiveDesc = "+12% velocidad. Cada 6 s un clon atrae enemigos y estalla en viento al desaparecer.",
+		signatureMoveId = "esfera_espiral",
+		ultimateId = "ult_mil_clones",
+		ultimateName = "Mil Clones",
+		signatureFusionId = "fusion_shuriken_solar",
+		transformations = {
+			{ stage = 0, unlockLevel = 1, name = "Genin", spriteKey = "kaze_base", usesAuraLayer = false, auraColorHex = "#5cd6ff" },
+			{ stage = 1, unlockLevel = 24, name = "Sabio", spriteKey = "kaze_base", usesAuraLayer = true, auraColorHex = "#ff9933" },
+			{ stage = 2, unlockLevel = 44, name = "Manto Dorado", spriteKey = "kaze_final", usesAuraLayer = false, auraColorHex = "#ffd84d" },
+		},
+	},
+	{
+		id = "karo",
+		name = "Karo",
+		archetypeTag = "Guerrero Estelar",
+		role = "Asalto Explosivo",
+		obtention = "starter",
+		primaryAffinity = "Energia",
+		secondaryAffinity = "Marcial",
+		baseStats = { hp = 82, atk = 96, def = 68, spa = 98, spd = 68, spe = 92 },
+		passiveKey = "battle_zenkai",
+		passiveName = "Orgullo en Combate",
+		passiveDesc = "Debajo del 40% PS inflige x1.35 daño y gana +15% velocidad de ataque.",
+		signatureMoveId = "onda_vital",
+		ultimateId = "ult_esfera_espiritual",
+		ultimateName = "Esfera Espiritual",
+		signatureFusionId = "fusion_destello_final",
+		transformations = {
+			{ stage = 0, unlockLevel = 1, name = "Guerrero", spriteKey = "karo_base", usesAuraLayer = false, auraColorHex = "#ff7a2e" },
+			{ stage = 1, unlockLevel = 24, name = "Aura Dorada", spriteKey = "karo_base", usesAuraLayer = true, auraColorHex = "#ffe047" },
+			{ stage = 2, unlockLevel = 44, name = "Instinto Plateado", spriteKey = "karo_final", usesAuraLayer = false, auraColorHex = "#d9f0ff" },
+		},
+	},
+	{
+		id = "taro",
+		name = "Taro",
+		archetypeTag = "Cazador de Olas",
+		role = "Defensor / Sustain",
+		obtention = "starter",
+		primaryAffinity = "AguaHielo",
+		secondaryAffinity = "Espada",
+		baseStats = { hp = 96, atk = 84, def = 92, spa = 74, spd = 88, spe = 76 },
+		passiveKey = "calm_breathing",
+		passiveName = "Respiración Serena",
+		passiveDesc = "+12 armadura y +1.2 regeneración. Cada 8 s genera un escudo del 8% PS máx.; con escudo, x1.20 daño.",
+		signatureMoveId = "tajo_fluyente",
+		ultimateId = "ult_dragon_dual",
+		ultimateName = "Dragón Dual",
+		signatureFusionId = "fusion_rueda_alba",
+		transformations = {
+			{ stage = 0, unlockLevel = 1, name = "Cazador", spriteKey = "taro_base", usesAuraLayer = false, auraColorHex = "#38b6ff" },
+			{ stage = 1, unlockLevel = 24, name = "Danza Solar", spriteKey = "taro_base", usesAuraLayer = true, auraColorHex = "#ff5c38" },
+			{ stage = 2, unlockLevel = 44, name = "Marca Carmesí", spriteKey = "taro_final", usesAuraLayer = false, auraColorHex = "#ff2e4c" },
+		},
+	},
+
+	-- =========================================================================
+	-- 5 RIVAL / CHALLENGE UNLOCKABLES
+	-- =========================================================================
+	{
+		id = "rufi",
+		name = "Rufi",
+		archetypeTag = "Capitán Elástico",
+		role = "Bruiser / Alcance",
+		obtention = "rival",
+		primaryAffinity = "Marcial",
+		secondaryAffinity = "Fuego",
+		baseStats = { hp = 102, atk = 98, def = 80, spa = 64, spd = 76, spe = 86 },
+		passiveKey = "rubber_bounce",
+		passiveName = "Cuerpo Elástico",
+		passiveDesc = "+15% alcance de golpes físicos. Al recibir empuje devuelve daño de impacto en área.",
+		signatureMoveId = "puno_elastico",
+		ultimateId = "ult_lluvia_gigante",
+		ultimateName = "Lluvia Gigante",
+		signatureFusionId = "fusion_puno_sol",
+		transformations = {
+			{ stage = 0, unlockLevel = 1, name = "Pirata", spriteKey = "rufi_base", usesAuraLayer = false, auraColorHex = "#ff4545" },
+			{ stage = 1, unlockLevel = 24, name = "Vapor Rojo", spriteKey = "rufi_base", usesAuraLayer = true, auraColorHex = "#ff789a" },
+			{ stage = 2, unlockLevel = 44, name = "Tambor Blanco", spriteKey = "rufi_final", usesAuraLayer = false, auraColorHex = "#ffffff" },
+		},
+	},
+	{
+		id = "ichi",
+		name = "Ichi",
+		archetypeTag = "Segador de Almas",
+		role = "DPS Crítico",
+		obtention = "rival",
+		primaryAffinity = "Espada",
+		secondaryAffinity = "Sombra",
+		baseStats = { hp = 76, atk = 102, def = 70, spa = 84, spd = 72, spe = 100 },
+		passiveKey = "hollow_edge",
+		passiveName = "Filo Creciente",
+		passiveDesc = "+10% probabilidad de crítico. Los críticos consecutivos aumentan la velocidad de ataque hasta +25%.",
+		signatureMoveId = "luna_cortante",
+		ultimateId = "ult_cielo_oscuro",
+		ultimateName = "Cielo Oscuro",
+		signatureFusionId = "fusion_colmillo_final",
+		transformations = {
+			{ stage = 0, unlockLevel = 1, name = "Segador", spriteKey = "ichi_base", usesAuraLayer = false, auraColorHex = "#4f9cff" },
+			{ stage = 1, unlockLevel = 24, name = "Máscara", spriteKey = "ichi_base", usesAuraLayer = true, auraColorHex = "#e0245e" },
+			{ stage = 2, unlockLevel = 44, name = "Filo Lunar", spriteKey = "ichi_final", usesAuraLayer = false, auraColorHex = "#241936" },
+		},
+	},
+	{
+		id = "kilu",
+		name = "Kilu",
+		archetypeTag = "Asesino Eléctrico",
+		role = "Asesino Veloz",
+		obtention = "rival",
+		primaryAffinity = "Rayo",
+		secondaryAffinity = "Marcial",
+		baseStats = { hp = 70, atk = 94, def = 64, spa = 86, spd = 68, spe = 118 },
+		passiveKey = "godspeed_charge",
+		passiveName = "Carga Relámpago",
+		passiveDesc = "Correr acumula carga eléctrica; cada 35 m descarga un rayo en cadena que paraliza.",
+		signatureMoveId = "paso_relampago",
+		ultimateId = "ult_tormenta_viva",
+		ultimateName = "Tormenta Viva",
+		signatureFusionId = "fusion_relampago_letal",
+		transformations = {
+			{ stage = 0, unlockLevel = 1, name = "Asesino", spriteKey = "kilu_base", usesAuraLayer = false, auraColorHex = "#78c8ff" },
+			{ stage = 1, unlockLevel = 24, name = "Chispa", spriteKey = "kilu_base", usesAuraLayer = true, auraColorHex = "#ffe64d" },
+			{ stage = 2, unlockLevel = 44, name = "Velocidad Divina", spriteKey = "kilu_final", usesAuraLayer = false, auraColorHex = "#b8f2ff" },
+		},
+	},
+	{
+		id = "goji",
+		name = "Goji",
+		archetypeTag = "Hechicero del Vacío",
+		role = "Control AoE",
+		obtention = "rival",
+		primaryAffinity = "Sombra",
+		secondaryAffinity = "Energia",
+		baseStats = { hp = 78, atk = 66, def = 76, spa = 112, spd = 84, spe = 88 },
+		passiveKey = "limitless_barrier",
+		passiveName = "Barrera del Límite",
+		passiveDesc = "Cada 10 s anula completamente el primer impacto recibido y repele a los enemigos cercanos.",
+		signatureMoveId = "singularidad",
+		ultimateId = "ult_dominio_vacio",
+		ultimateName = "Dominio Vacío",
+		signatureFusionId = "fusion_purpura_total",
+		transformations = {
+			{ stage = 0, unlockLevel = 1, name = "Hechicero", spriteKey = "goji_base", usesAuraLayer = false, auraColorHex = "#4f7cff" },
+			{ stage = 1, unlockLevel = 24, name = "Ojos Libres", spriteKey = "goji_base", usesAuraLayer = true, auraColorHex = "#9a5cff" },
+			{ stage = 2, unlockLevel = 44, name = "Vacío Infinito", spriteKey = "goji_final", usesAuraLayer = false, auraColorHex = "#c74fff" },
+		},
+	},
+	{
+		id = "kael",
+		name = "Kael",
+		archetypeTag = "Capitán Aéreo",
+		role = "Movilidad / Aéreo",
+		obtention = "rival",
+		primaryAffinity = "Espada",
+		secondaryAffinity = "Viento",
+		baseStats = { hp = 74, atk = 98, def = 68, spa = 62, spd = 72, spe = 116 },
+		passiveKey = "omni_gear",
+		passiveName = "Impulso Tridimensional",
+		passiveDesc = "+1 salto extra base y +25% daño mientras está en el aire o durante 1 s tras aterrizar.",
+		signatureMoveId = "corte_giratorio",
+		ultimateId = "ult_asalto_titanico",
+		ultimateName = "Asalto Titánico",
+		signatureFusionId = "fusion_ciclon_cortante",
+		transformations = {
+			{ stage = 0, unlockLevel = 1, name = "Explorador", spriteKey = "kael_base", usesAuraLayer = false, auraColorHex = "#45c47c" },
+			{ stage = 1, unlockLevel = 24, name = "Doble Filo", spriteKey = "kael_base", usesAuraLayer = true, auraColorHex = "#9ce8bd" },
+			{ stage = 2, unlockLevel = 44, name = "Torbellino Acero", spriteKey = "kael_final", usesAuraLayer = false, auraColorHex = "#e2f5ff" },
+		},
+	},
+
+	-- =========================================================================
+	-- 4 BANNER (F2P CURRENCY + PITY) UNLOCKABLES
+	-- =========================================================================
+	{
+		id = "jinu",
+		name = "Jinu",
+		archetypeTag = "Monarca de Sombras",
+		role = "Invocador / Horda",
+		obtention = "banner",
+		primaryAffinity = "Sombra",
+		secondaryAffinity = "Rayo",
+		baseStats = { hp = 80, atk = 96, def = 72, spa = 94, spd = 74, spe = 98 },
+		passiveKey = "shadow_harvest",
+		passiveName = "Cosecha Umbría",
+		passiveDesc = "Al derrotar élites o jefes gana acumulaciones de sombra (+3% daño por stack, máx. +30%).",
+		signatureMoveId = "dagas_umbrias",
+		ultimateId = "ult_alzamiento",
+		ultimateName = "Alzamiento",
+		signatureFusionId = "fusion_legion_oscura",
+		transformations = {
+			{ stage = 0, unlockLevel = 1, name = "Cazador", spriteKey = "jinu_base", usesAuraLayer = false, auraColorHex = "#4b4dff" },
+			{ stage = 1, unlockLevel = 24, name = "Sombra Alta", spriteKey = "jinu_base", usesAuraLayer = true, auraColorHex = "#783bff" },
+			{ stage = 2, unlockLevel = 44, name = "Monarca Umbrío", spriteKey = "jinu_final", usesAuraLayer = false, auraColorHex = "#1e0f40" },
+		},
+	},
+	{
+		id = "frio",
+		name = "Frio",
+		archetypeTag = "Héroe Dual",
+		role = "Control Zona / DoT",
+		obtention = "banner",
+		primaryAffinity = "AguaHielo",
+		secondaryAffinity = "Fuego",
+		baseStats = { hp = 84, atk = 70, def = 78, spa = 104, spd = 84, spe = 84 },
+		passiveKey = "thermal_shock",
+		passiveName = "Choque Térmico",
+		passiveDesc = "Golpear enemigos congelados con Fuego (o quemados con Hielo) detona un estallido de x1.30 daño.",
+		signatureMoveId = "muro_bitermico",
+		ultimateId = "ult_cero_ardiente",
+		ultimateName = "Cero Ardiente",
+		signatureFusionId = "fusion_choque_termico",
+		transformations = {
+			{ stage = 0, unlockLevel = 1, name = "Cadete", spriteKey = "frio_base", usesAuraLayer = false, auraColorHex = "#6ee2ff" },
+			{ stage = 1, unlockLevel = 24, name = "Dualidad", spriteKey = "frio_base", usesAuraLayer = true, auraColorHex = "#ff7847" },
+			{ stage = 2, unlockLevel = 44, name = "Fósforo Polar", spriteKey = "frio_final", usesAuraLayer = false, auraColorHex = "#c4f5ff" },
+		},
+	},
+	{
+		id = "rimu",
+		name = "Rimu",
+		archetypeTag = "Limo Soberano",
+		role = "Híbrido / Drain",
+		obtention = "banner",
+		primaryAffinity = "AguaHielo",
+		secondaryAffinity = "Rayo",
+		baseStats = { hp = 92, atk = 76, def = 84, spa = 98, spd = 90, spe = 82 },
+		passiveKey = "predator_absorb",
+		passiveName = "Absorción Estelar",
+		passiveDesc = "+20% curación y +1.5% robo de vida. Los orbes de XP curan un 0.5% de PS máx.",
+		signatureMoveId = "tormenta_negra",
+		ultimateId = "ult_devora_almas",
+		ultimateName = "Devora-Almas",
+		signatureFusionId = "fusion_juicio_divino",
+		transformations = {
+			{ stage = 0, unlockLevel = 1, name = "Limo", spriteKey = "rimu_base", usesAuraLayer = false, auraColorHex = "#47c8ff" },
+			{ stage = 1, unlockLevel = 24, name = "Señor", spriteKey = "rimu_base", usesAuraLayer = true, auraColorHex = "#ffd247" },
+			{ stage = 2, unlockLevel = 44, name = "Tempestad Suprema", spriteKey = "rimu_final", usesAuraLayer = false, auraColorHex = "#7852ff" },
+		},
+	},
+	{
+		id = "ignis",
+		name = "Ignis",
+		archetypeTag = "Bombero Cohete",
+		role = "Dive-Slam / Dash",
+		obtention = "banner",
+		primaryAffinity = "Fuego",
+		secondaryAffinity = "Viento",
+		baseStats = { hp = 78, atk = 96, def = 68, spa = 82, spd = 70, spe = 112 },
+		passiveKey = "ignition_boots",
+		passiveName = "Botas de Ignición",
+		passiveDesc = "-25% cooldown de Dash y +40% daño de Dive-Slam. Cada Dash deja llamas que queman enemigos.",
+		signatureMoveId = "patada_cohete",
+		ultimateId = "ult_impacto_solar",
+		ultimateName = "Impacto Solar",
+		signatureFusionId = "fusion_cometa_carmesi",
+		transformations = {
+			{ stage = 0, unlockLevel = 1, name = "Piloto", spriteKey = "ignis_base", usesAuraLayer = false, auraColorHex = "#ff5e2b" },
+			{ stage = 1, unlockLevel = 24, name = "Llama Azul", spriteKey = "ignis_base", usesAuraLayer = true, auraColorHex = "#38b0ff" },
+			{ stage = 2, unlockLevel = 44, name = "Luz Infernal", spriteKey = "ignis_final", usesAuraLayer = false, auraColorHex = "#fff3b0" },
+		},
+	},
+}
+
+local BY_ID: { [string]: SpeciesDef } = {}
+local STARTERS: { SpeciesDef } = {}
+local RIVALS: { SpeciesDef } = {}
+local BANNER: { SpeciesDef } = {}
+
+for _, spec in SPECIES_LIST do
+	BY_ID[spec.id] = spec
+	if spec.obtention == "starter" then
+		table.insert(STARTERS, spec)
+	elseif spec.obtention == "rival" then
+		table.insert(RIVALS, spec)
+	else
+		table.insert(BANNER, spec)
+	end
+end
+
+local SpeciesCatalog = {}
+
+SpeciesCatalog.ALL = table.freeze(SPECIES_LIST)
+SpeciesCatalog.STARTERS = table.freeze(STARTERS)
+SpeciesCatalog.RIVALS = table.freeze(RIVALS)
+SpeciesCatalog.BANNER = table.freeze(BANNER)
+
+function SpeciesCatalog.get(id: string): SpeciesDef?
+	return BY_ID[id]
+end
+
+function SpeciesCatalog.getAffinities(id: string): { Affinity }
+	local spec = BY_ID[id]
+	if not spec then
+		return {}
+	end
+	return { spec.primaryAffinity, spec.secondaryAffinity }
+end
+
+function SpeciesCatalog.countByAffinity(): { [string]: number }
+	local counts: { [string]: number } = {}
+	for _, spec in SPECIES_LIST do
+		counts[spec.primaryAffinity] = (counts[spec.primaryAffinity] or 0) + 1
+		counts[spec.secondaryAffinity] = (counts[spec.secondaryAffinity] or 0) + 1
+	end
+	return counts
+end
+
+return table.freeze(SpeciesCatalog)
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="ModuleScript" referent="5">
+        <Properties>
+          <string name="Name">DamageFormula</string>
+          <string name="Source"><![CDATA[--!strict
+-- 11-stage outgoing hit damage pipeline & incoming player mitigation / absorption (pure Luau)
+
+local GameTypes = require("./GameTypes")
+local GameConstants = require("./GameConstants")
+local ElementChart = require("./ElementChart")
+local StatEngine = require("./StatEngine")
+
+type Affinity = GameTypes.Affinity
+type HitContext = GameTypes.HitContext
+type HitResult = GameTypes.HitResult
+
+local DamageFormula = {}
+
+local function listContains(list: { string }, target: string): boolean
+	for i = 1, #list do
+		if list[i] == target then
+			return true
+		end
+	end
+	return false
+end
+
+local function weatherMultiplier(weather: string?, affinity: string, weatherProof: boolean?): number
+	if not weather or weather == "clear" then
+		return 1.0
+	end
+	local fx = (GameConstants.WEATHER_EFFECTS :: { [string]: { boost: { string }, nerf: { string } } })[weather]
+	if not fx then
+		return 1.0
+	end
+	if listContains(fx.boost, affinity) then
+		return GameConstants.WEATHER_BOOST_MULT
+	end
+	if not weatherProof and listContains(fx.nerf, affinity) then
+		return GameConstants.WEATHER_NERF_MULT
+	end
+	return 1.0
+end
+
+local function isEliteOrBoss(role: string?): boolean
+	return role == "elite" or role == "champion" or role == "alpha" or role == "boss" or role == "summoner"
+end
+
+-- Exact 11-stage damage pipeline matching GDD section 5.4
+function DamageFormula.computeHit(ctx: HitContext): HitResult
+	local stats = ctx.attackerStats
+	local dmg = ctx.basePower
+	local eff = 1.0
+	local stabMult = 1.0
+
+	if not ctx.fixedDamage then
+		-- Stage 2: Global damage * class (physical / special) * run damage multiplier
+		local classMult = if ctx.damageClass == "physical" then stats.physical else stats.special
+		dmg *= stats.damage * classMult * (ctx.runDamageMult or 1.0)
+
+		-- Stage 3: STAB (Same-Affinity Attack Bonus)
+		if listContains(ctx.attackerAffinities :: { string }, ctx.affinity) then
+			stabMult = if ctx.adaptability then GameConstants.STAB_ADAPTABILITY_MULT else GameConstants.STAB_MULT
+			dmg *= stabMult
+		end
+
+		-- Stage 4: Affinity-specific type boost
+		local typeBoost = stats.typeBoost[ctx.affinity]
+		if typeBoost ~= nil then
+			dmg *= typeBoost
+		end
+
+		-- Stage 5: Doubly-symmetric compressed 8x8 effectiveness chart + superEffective stat
+		eff = ElementChart.effectiveness(ctx.affinity, ctx.defenderAffinities, ctx.inverseChart)
+		dmg *= eff
+		if eff > 1.01 then
+			dmg *= stats.superEffective
+		end
+
+		-- Stage 6: Active weather bonus / nerf
+		dmg *= weatherMultiplier(ctx.weather, ctx.affinity, ctx.weatherProof)
+
+		-- Stage 7: Dynamic passive / item / buff multiplier
+		dmg *= (ctx.dynamicMult or 1.0)
+
+		-- Stage 8: Elite / Boss bonus
+		if isEliteOrBoss(ctx.defenderRole) then
+			dmg *= stats.eliteDamage
+		end
+	end
+
+	-- Stage 9: Defender status & veil modifiers
+	if ctx.defenderCursed then
+		dmg *= GameConstants.CURSE_DAMAGE_MULT
+	end
+	if ctx.veilMult ~= nil then
+		dmg *= ctx.veilMult
+	end
+	if ctx.defenderFrozen then
+		dmg *= GameConstants.FROZEN_DAMAGE_MULT
+		local shatter = ctx.shatterStacks or 0
+		if shatter > 0 and not ctx.fixedDamage then
+			dmg *= (1.6 + 0.3 * (shatter - 1))
+		end
+	end
+
+	-- Stage 10: Critical hit & Overcrit (>100% crit)
+	local isCrit = false
+	local isOvercrit = false
+	if not ctx.fixedDamage then
+		local rollFn = ctx.rngNext or math.random
+		local totalCrit = stats.critChance + stats.megaCrit + (ctx.critBonus or 0)
+		if totalCrit > 0 and rollFn() < math.min(1.0, totalCrit) then
+			isCrit = true
+			if totalCrit > 1.0 and rollFn() < (totalCrit - 1.0) then
+				isOvercrit = true
+				local overFactor = ctx.overcritFactor or GameConstants.OVERCRIT_FACTOR
+				dmg *= stats.critDamage * (1 + overFactor * (stats.critDamage - 1))
+			else
+				dmg *= stats.critDamage
+			end
+		end
+	end
+
+	-- Stage 11: Boss phase / barrier modifier
+	if ctx.bossPhaseMult ~= nil then
+		dmg *= ctx.bossPhaseMult
+	end
+
+	return {
+		damage = math.max(0, dmg),
+		effectiveness = eff,
+		isSuperEffective = eff > 1.01,
+		isCrit = isCrit,
+		isOvercrit = isOvercrit,
+		stabMult = stabMult,
+	}
+end
+
+-- Incoming damage dealt to a player (clamped elemental [0.5, 1.6] + hyperbolic armor DR)
+function DamageFormula.computeIncoming(
+	rawDamage: number,
+	attackerAffinity: Affinity?,
+	playerAffinities: { Affinity },
+	armor: number,
+	extraMult: number?,
+	inverseChart: boolean?
+): number
+	local dmg = math.max(0, rawDamage)
+	if attackerAffinity ~= nil then
+		local eff = ElementChart.effectiveness(attackerAffinity, playerAffinities, inverseChart)
+		dmg *= math.clamp(eff, GameConstants.INCOMING_ELEM_MIN, GameConstants.INCOMING_ELEM_MAX)
+	end
+	local dr = StatEngine.armorReduction(armor)
+	dmg *= (1 - dr)
+	if extraMult ~= nil then
+		dmg *= extraMult
+	end
+	return math.max(0, dmg)
+end
+
+-- Strict absorption order: Overheal -> Shield -> HP
+function DamageFormula.applyAbsorption(
+	damage: number,
+	overheal: number,
+	shield: number,
+	hp: number
+): (number, number, number, number)
+	local remaining = math.max(0, damage)
+	local newOverheal = math.max(0, overheal)
+	local newShield = math.max(0, shield)
+	local newHp = math.max(0, hp)
+
+	if newOverheal > 0 and remaining > 0 then
+		local absorbed = math.min(newOverheal, remaining)
+		newOverheal -= absorbed
+		remaining -= absorbed
+	end
+	if newShield > 0 and remaining > 0 then
+		local absorbed = math.min(newShield, remaining)
+		newShield -= absorbed
+		remaining -= absorbed
+	end
+	local hpLost = math.min(newHp, remaining)
+	newHp = math.max(0, newHp - remaining)
+
+	return newOverheal, newShield, newHp, hpLost
+end
+
+return table.freeze(DamageFormula)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="6">
+        <Properties>
+          <string name="Name">DeterministicRng</string>
+          <string name="Source"><![CDATA[--!strict
+-- Deterministic PRNG: Mulberry32 + FNV-1a 32-bit string hash (pure Luau, bit-exact uint32)
+
+local DEFAULT_SEED = 0x9E3779B9 -- 2654435769
+local MULBERRY_STEP = 0x6D2B79F5 -- 1831565813
+local FNV_OFFSET_BASIS = 2166136261
+local FNV_PRIME = 16777619
+local UINT32_SCALE = 4294967296 -- 2^32
+
+-- Exact 32-bit unsigned multiplication without IEEE-754 53-bit precision loss
+local function imul(a: number, b: number): number
+	local ah = bit32.band(bit32.rshift(a, 16), 0xFFFF)
+	local al = bit32.band(a, 0xFFFF)
+	local bh = bit32.band(bit32.rshift(b, 16), 0xFFFF)
+	local bl = bit32.band(b, 0xFFFF)
+	local lo = al * bl
+	local mid = bit32.lshift(bit32.band(ah * bl + al * bh, 0xFFFF), 16)
+	return bit32.band(lo + mid, 0xFFFFFFFF)
+end
+
+local function normalizeSeed(seed: number?): number
+	if seed == nil or seed ~= seed then
+		return DEFAULT_SEED
+	end
+	local u = bit32.band(math.floor(seed), 0xFFFFFFFF)
+	if u == 0 then
+		return DEFAULT_SEED
+	end
+	return u
+end
+
+local DeterministicRng = {}
+DeterministicRng.__index = DeterministicRng
+
+export type Rng = typeof(setmetatable(
+	{} :: {
+		state: number,
+	},
+	DeterministicRng
+))
+
+function DeterministicRng.hashString(input: string): number
+	local h = FNV_OFFSET_BASIS
+	for i = 1, #input do
+		h = bit32.bxor(h, string.byte(input, i))
+		h = imul(h, FNV_PRIME)
+	end
+	return bit32.band(h, 0xFFFFFFFF)
+end
+
+function DeterministicRng.new(seed: number?): Rng
+	local self = setmetatable({
+		state = normalizeSeed(seed),
+	}, DeterministicRng)
+	return self
+end
+
+function DeterministicRng.fromString(seedStr: string): Rng
+	return DeterministicRng.new(DeterministicRng.hashString(seedStr))
+end
+
+function DeterministicRng.next(self: Rng): number
+	local t = bit32.band(self.state + MULBERRY_STEP, 0xFFFFFFFF)
+	self.state = t
+	t = imul(bit32.bxor(t, bit32.rshift(t, 15)), bit32.bor(t, 1))
+	local t2 = imul(bit32.bxor(t, bit32.rshift(t, 7)), bit32.bor(t, 61))
+	t = bit32.bxor(t, bit32.band(t + t2, 0xFFFFFFFF))
+	local out = bit32.bxor(t, bit32.rshift(t, 14))
+	return bit32.band(out, 0xFFFFFFFF) / UINT32_SCALE
+end
+
+function DeterministicRng.range(self: Rng, minVal: number, maxVal: number): number
+	return minVal + (maxVal - minVal) * self:next()
+end
+
+function DeterministicRng.int(self: Rng, minVal: number, maxVal: number): number
+	return math.floor(self:range(minVal, maxVal + 1))
+end
+
+function DeterministicRng.chance(self: Rng, probability: number): boolean
+	if probability <= 0 then
+		return false
+	end
+	if probability >= 1 then
+		return true
+	end
+	return self:next() < probability
+end
+
+function DeterministicRng.pick<T>(self: Rng, list: { T }): T?
+	local len = #list
+	if len == 0 then
+		return nil
+	end
+	local idx = math.floor(self:next() * len) + 1
+	if idx > len then
+		idx = len
+	end
+	return list[idx]
+end
+
+function DeterministicRng.shuffle<T>(self: Rng, list: { T }): { T }
+	for i = #list, 2, -1 do
+		local j = math.floor(self:next() * i) + 1
+		list[i], list[j] = list[j], list[i]
+	end
+	return list
+end
+
+function DeterministicRng.weighted<T>(self: Rng, list: { T }, weightFn: (T) -> number): T?
+	local len = #list
+	if len == 0 then
+		return nil
+	end
+	local total = 0
+	for i = 1, len do
+		local w = weightFn(list[i])
+		if w > 0 then
+			total += w
+		end
+	end
+	if total <= 0 then
+		return list[len]
+	end
+	local roll = self:next() * total
+	for i = 1, len do
+		local w = math.max(0, weightFn(list[i]))
+		roll -= w
+		if roll <= 0 then
+			return list[i]
+		end
+	end
+	return list[len]
+end
+
+return DeterministicRng
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="7">
+        <Properties>
+          <string name="Name">ElementChart</string>
+          <string name="Source"><![CDATA[--!strict
+-- Doubly-symmetric 8x8 Anime Affinity Effectiveness Chart (pure Luau)
+-- Agreed B5 matrix: every row and every column has exactly:
+--   2x 1.35 (super effective), 1x 0.80 (resist), 1x 0.50 (heavy resist), 4x 1.00 (neutral)
+-- Expected mean multiplier per row and per column = (2*1.35 + 0.80 + 0.50 + 4*1.00) / 8 = 1.0000
+
+local GameTypes = require("./GameTypes")
+local GameConstants = require("./GameConstants")
+
+type Affinity = GameTypes.Affinity
+
+local SUPER = GameConstants.ELEM_SUPER -- 1.35
+local RESIST = GameConstants.ELEM_RESIST -- 0.80
+local HEAVY = GameConstants.ELEM_HEAVY_RESIST -- 0.50
+local DUAL_MIN = GameConstants.ELEM_DUAL_MIN -- 0.40
+local DUAL_MAX = GameConstants.ELEM_DUAL_MAX -- 1.80
+
+local AFFINITIES: { Affinity } = {
+	"Fuego",
+	"Rayo",
+	"AguaHielo",
+	"Viento",
+	"Energia",
+	"Espada",
+	"Sombra",
+	"Marcial",
+}
+
+-- Sparse lookup of non-1.00 matchups [attacker][defender] = mult
+-- 8x 0.50 perfect matching = 5-cycle (Fuego->AguaHielo->Rayo->Viento->Sombra->Fuego)
+--                          + 3-cycle (Energia->Marcial->Espada->Energia)
+local CHART: { [string]: { [string]: number } } = {
+	Fuego = {
+		Viento = SUPER,
+		Sombra = SUPER,
+		AguaHielo = HEAVY,
+		Marcial = RESIST,
+	},
+	Viento = {
+		Rayo = SUPER,
+		Energia = SUPER,
+		Sombra = HEAVY,
+		Fuego = RESIST,
+	},
+	Rayo = {
+		AguaHielo = SUPER,
+		Espada = SUPER,
+		Viento = HEAVY,
+		Sombra = RESIST,
+	},
+	AguaHielo = {
+		Fuego = SUPER,
+		Marcial = SUPER,
+		Rayo = HEAVY,
+		Energia = RESIST,
+	},
+	Energia = {
+		Espada = SUPER,
+		AguaHielo = SUPER,
+		Marcial = HEAVY,
+		Viento = RESIST,
+	},
+	Espada = {
+		Marcial = SUPER,
+		Sombra = SUPER,
+		Energia = HEAVY,
+		Rayo = RESIST,
+	},
+	Marcial = {
+		Fuego = SUPER,
+		Energia = SUPER,
+		Espada = HEAVY,
+		AguaHielo = RESIST,
+	},
+	Sombra = {
+		Viento = SUPER,
+		Rayo = SUPER,
+		Fuego = HEAVY,
+		Espada = RESIST,
+	},
+}
+
+local VALID_SET: { [string]: boolean } = {}
+for _, aff in AFFINITIES do
+	VALID_SET[aff] = true
+end
+
+local ElementChart = {}
+
+ElementChart.AFFINITIES = table.freeze(AFFINITIES)
+
+function ElementChart.isValid(affinity: string): boolean
+	return VALID_SET[affinity] == true
+end
+
+function ElementChart.multiplier(attacker: string, defender: string, inverse: boolean?): number
+	local row = CHART[attacker]
+	local raw = if row then (row[defender] or 1.0) else 1.0
+	if inverse then
+		if raw >= 1.2 then
+			return RESIST
+		elseif raw <= 0.85 then
+			return SUPER
+		end
+		return 1.0
+	end
+	return raw
+end
+
+function ElementChart.dual(attacker: string, d1: string, d2: string?, inverse: boolean?): number
+	local m1 = ElementChart.multiplier(attacker, d1, inverse)
+	local product = m1
+	if d2 ~= nil and d2 ~= "" and d2 ~= d1 then
+		product *= ElementChart.multiplier(attacker, d2, inverse)
+	end
+	return math.clamp(product, DUAL_MIN, DUAL_MAX)
+end
+
+function ElementChart.effectiveness(attacker: string, defenders: { Affinity }, inverse: boolean?): number
+	local n = #defenders
+	if n == 0 then
+		return 1.0
+	elseif n == 1 then
+		return ElementChart.dual(attacker, defenders[1], nil, inverse)
+	else
+		return ElementChart.dual(attacker, defenders[1], defenders[2], inverse)
+	end
+end
+
+return table.freeze(ElementChart)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="8">
+        <Properties>
+          <string name="Name">GameConstants</string>
+          <string name="Source"><![CDATA[--!strict
+-- Core gameplay, physics, combat, pacing, and networking constants (pure Luau)
+
+local STUDS_PER_METER = 3.5
+
+local GameConstants = {
+	-- Spatial scale (1 m in reference = 3.5 studs in Roblox)
+	STUDS_PER_METER = STUDS_PER_METER,
+
+	-- Simulation timestep & hitstop
+	MAX_APP_DT = 0.1,
+	MAX_SIM_DT = 1 / 20, -- 50 ms cap for physics stability
+	HITSTOP_TIME_SCALE = 0.08,
+	MAX_HIT_DEPTH = 24,
+
+	-- Player physics (converted to studs)
+	PLAYER_BASE_SPEED_STUDS = 6.3 * STUDS_PER_METER, -- 22.05 studs/s
+	GRAVITY_STUDS = 30.0 * STUDS_PER_METER, -- 105 studs/s^2
+	PLAYER_RADIUS_STUDS = 0.55 * STUDS_PER_METER, -- ~1.925 studs
+	PLAYER_PICKUP_RANGE_STUDS = 6.0 * STUDS_PER_METER, -- 21 studs
+	EXTRA_JUMP_VEL_RATIO = 0.92,
+	GLIDE_MAX_FALL_STUDS = -2.0 * STUDS_PER_METER, -- -7 studs/s
+	WALL_CLIMB_SPEED_STUDS = 7.5 * STUDS_PER_METER, -- 26.25 studs/s
+	DASH_DURATION = 0.55,
+	DASH_DURATION_ICE = 0.90,
+	DASH_COOLDOWN = 0.90,
+	DASH_SPEED_MULT = 1.9,
+	DASH_SPEED_MULT_ICE = 2.3,
+	DASH_DRAG = 2.2,
+	DASH_DRAG_ICE = 0.7,
+	DIVE_MIN_HEIGHT_STUDS = 1.2 * STUDS_PER_METER, -- 4.2 studs
+	DIVE_FALL_SPEED_STUDS = -34.0 * STUDS_PER_METER, -- -119 studs/s
+	DIVE_COOLDOWN = 2.0,
+	DIVE_HORIZ_DAMP = 0.35,
+	DIVE_MAX_DROP_STUDS = 8.0 * STUDS_PER_METER, -- 28 studs
+	STUCK_RESCUE_SECONDS = 3.0,
+
+	-- Invulnerability frames (seconds)
+	IFRAMES_HURT = 0.45,
+	IFRAMES_DODGE = 0.25,
+	IFRAMES_BLOCK = 0.40,
+	IFRAMES_REVIVE_MIN = 1.5,
+	IFRAMES_REVIVE_MAX = 3.0,
+
+	-- Camera defaults
+	CAMERA_FOV = 70,
+	CAMERA_PITCH_RAD = 0.45,
+	CAMERA_DIST_STUDS = 9.0 * STUDS_PER_METER, -- 31.5 studs
+
+	-- Stat engine caps & armor constant
+	EVO_STAGE_BONUS = 0.12, -- +12% HP and Damage per transformation stage
+	TRANSFORMATION_LEVELS = { 24, 44 },
+	ARMOR_HALF_POINT = 45,
+	ARMOR_MAX_DR = 0.99999,
+	ARMOR_MIN_EFFECTIVE = -40, -- avoids division singularity near -45
+	EVASION_CAP = 0.60,
+	OVERHEAL_CAP = 1.00,
+	OVERHEAL_DECAY_PER_SEC = 0.01,
+	ATTACK_SPEED_FLOOR = 0.30,
+	BASE_CRIT_CHANCE = 0.05,
+	BASE_CRIT_DAMAGE = 1.75,
+	OVERCRIT_FACTOR = 0.5, -- extra scaling above 100% crit
+
+	-- Combat multipliers
+	STAB_MULT = 1.25,
+	STAB_ADAPTABILITY_MULT = 1.5625, -- 1.25^2
+	WEATHER_BOOST_MULT = 1.30,
+	WEATHER_NERF_MULT = 0.75,
+	CURSE_DAMAGE_MULT = 1.25,
+	FROZEN_DAMAGE_MULT = 1.20,
+	INCOMING_ELEM_MIN = 0.50,
+	INCOMING_ELEM_MAX = 1.60,
+
+	-- Element chart bounds (agreed 8x8 doubly-symmetric)
+	ELEM_SUPER = 1.35,
+	ELEM_RESIST = 0.80,
+	ELEM_HEAVY_RESIST = 0.50,
+	ELEM_DUAL_MIN = 0.40,
+	ELEM_DUAL_MAX = 1.80,
+
+	-- Zones, pacing (Quick Classic 2x compression: 3 x 5 min + Sanctuary)
+	ZONES_PER_RUN = 3,
+	ZONE_DURATION_CLASSIC_FAST = 300, -- 5 minutes per zone
+	ZONE_DURATION_REFERENCE = 600, -- 10 minutes in reference
+	CLASSIC_FAST_TIME_COMPRESSION = 2.0,
+	CLASSIC_FAST_XP_MULT = 1.65,
+	CLASSIC_FAST_ZONE_BONUS_XP = { 350, 900, 1800 },
+
+	-- Difficulty Tiers (0: Normal, 1: Hard, 2: Nightmare — 1-indexed in Luau: 1, 2, 3)
+	DIFFICULTY_TIERS = {
+		[1] = {
+			id = "normal",
+			hp = 1.00,
+			dmg = 1.00,
+			speed = 1.00,
+			amount = 1.00,
+			kills = 1.00,
+			cap = 1.00,
+			eliteBonus = 0.00,
+			scoreMult = 1.0,
+		},
+		[2] = {
+			id = "hard",
+			hp = 1.40,
+			dmg = 1.42,
+			speed = 1.08,
+			amount = 1.30,
+			kills = 1.25,
+			cap = 1.15,
+			eliteBonus = 0.04,
+			scoreMult = 1.5,
+		},
+		[3] = {
+			id = "nightmare",
+			hp = 1.90,
+			dmg = 1.96,
+			speed = 1.16,
+			amount = 1.60,
+			kills = 1.50,
+			cap = 1.30,
+			eliteBonus = 0.08,
+			scoreMult = 2.0,
+		},
+	},
+
+	-- Enemy role scaling
+	ENEMY_ROLES = {
+		normal = { scale = 1.00, hp = 1.0, dmg = 1.0, xp = 1.0, speed = 1.00 },
+		elite = { scale = 1.35, hp = 4.5, dmg = 1.4, xp = 6.0, speed = 1.00 },
+		totem = { scale = 1.00, hp = 9.0, dmg = 1.0, xp = 1.0, speed = 0.00 },
+		summoner = { scale = 1.90, hp = 14.0, dmg = 1.2, xp = 20.0, speed = 0.90 },
+		champion = { scale = 2.00, hp = 22.0, dmg = 1.8, xp = 25.0, speed = 0.90 },
+		alpha = { scale = 2.20, hp = 30.0, dmg = 1.6, xp = 35.0, speed = 0.90 },
+		boss = { scale = 2.60, hp = 70.0, dmg = 2.2, xp = 60.0, speed = 0.85 },
+	},
+
+	-- Boss 3-phase barrier constants
+	BOSS_PHASE_THRESHOLDS = { 0.66, 0.33 },
+	BOSS_PHASE_IMMUNE_SECONDS = 2.6,
+	BOSS_PHASE_BARRIER_SECONDS = 18.0,
+	BOSS_PHASE_CADENCE = { 1.00, 1.12, 1.30 },
+	BOSS_JUMP_CLEAR_HEIGHT_STUDS = 2.2 * STUDS_PER_METER, -- 7.7 studs
+
+	-- Spatial hash, networking & mobile budgets (agreed with Claude)
+	SPATIAL_HASH_CELL_STUDS = 12,
+	UNRELIABLE_MAX_PAYLOAD_BYTES = 1000,
+	SNAPSHOT_TARGET_CHUNK_BYTES = 840,
+	SNAPSHOT_HEADER_BYTES = 4,
+	SNAPSHOT_ENEMY_BYTES = 12,
+	SNAPSHOT_MAX_ENEMIES_PER_CHUNK = 68, -- 4 + 68*12 = 820 B <= 840 B
+	DEFAULT_LIVE_CAP = 180, -- Virtual Mass activates above 180 active entities
+	SNAPSHOT_RATE_HZ = 15,
+	PICKUP_MERGE_THRESHOLD = 260,
+
+	-- Co-op pause & protection bubble
+	COOP_MAX_PLAYERS = 4,
+	COOP_PAUSE_RESERVE_SECONDS = 300,
+	COOP_PAUSE_VOTE_SECONDS = 15,
+	COOP_PAUSE_RESUME_COUNTDOWN = 3,
+	COOP_LEVEL_BUBBLE_BUDGET = 45,
+
+	-- Weather affinity boosts/nerfs
+	WEATHER_EFFECTS = {
+		clear = { boost = {}, nerf = {} },
+		sun = { boost = { "Fuego", "Energia" }, nerf = { "AguaHielo" } },
+		rain = { boost = { "AguaHielo", "Rayo" }, nerf = { "Fuego" } },
+		sand = { boost = { "Marcial", "Espada" }, nerf = { "Viento" } },
+		snow = { boost = { "AguaHielo", "Sombra" }, nerf = { "Fuego" } },
+	},
+}
+
+return table.freeze(GameConstants)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="9">
+        <Properties>
+          <string name="Name">GameTypes</string>
+          <string name="Source"><![CDATA[--!strict
+-- Shared core type definitions (pure Luau, Lune & Roblox Studio compatible)
+
+export type Affinity =
+	"Fuego"
+	| "Rayo"
+	| "AguaHielo"
+	| "Viento"
+	| "Energia"
+	| "Espada"
+	| "Sombra"
+	| "Marcial"
+
+export type DamageClass = "physical" | "special"
+
+export type MoveArchetype =
+	"orb"
+	| "beam"
+	| "wave"
+	| "strike"
+	| "chain"
+	| "vortex"
+	| "cone"
+	| "spin"
+	| "homing"
+	| "trail"
+	| "nova"
+	| "dash"
+
+export type StatusEffect =
+	"burn"
+	| "poison"
+	| "paralysis"
+	| "freeze"
+	| "stun"
+	| "wet"
+	| "curse"
+	| "root"
+	| "charm"
+
+export type WeatherKind = "clear" | "sun" | "rain" | "sand" | "snow"
+
+export type RunMode = "classic_fast" | "endless"
+
+export type RunState =
+	"play"
+	| "modal"
+	| "paused"
+	| "cinematic"
+	| "evolving"
+	| "capturing"
+	| "transition"
+	| "dead"
+	| "over"
+
+export type ObtentionMethod = "starter" | "rival" | "banner"
+
+export type BaseStatBlock = {
+	hp: number,
+	atk: number,
+	def: number,
+	spa: number,
+	spd: number,
+	spe: number,
+}
+
+export type StatKey =
+	"maxHp"
+	| "regen"
+	| "armor"
+	| "evasion"
+	| "shieldMax"
+	| "moveSpeed"
+	| "damage"
+	| "physical"
+	| "special"
+	| "attackSpeed"
+	| "projectiles"
+	| "area"
+	| "duration"
+	| "projSpeed"
+	| "critChance"
+	| "critDamage"
+	| "lifesteal"
+	| "thorns"
+	| "knockback"
+	| "pickupRange"
+	| "xpGain"
+	| "gold"
+	| "luck"
+	| "luckMult"
+	| "difficulty"
+	| "eliteDamage"
+	| "extraJumps"
+	| "jumpHeight"
+	| "statusChance"
+	| "statusDamage"
+	| "healing"
+	| "superEffective"
+	| "flinch"
+	| "bounces"
+	| "enemyAmount"
+	| "megaCrit"
+	| "overheal"
+	| "powerup"
+	| "eliteSpawn"
+	| "slam"
+
+export type StatModifier = {
+	stat: StatKey,
+	add: number?,
+	mul: number?,
+}
+
+export type ComputedStats = {
+	maxHp: number,
+	regen: number,
+	armor: number,
+	evasion: number,
+	shieldMax: number,
+	moveSpeed: number,
+	damage: number,
+	physical: number,
+	special: number,
+	attackSpeed: number,
+	projectiles: number,
+	area: number,
+	duration: number,
+	projSpeed: number,
+	critChance: number,
+	critDamage: number,
+	lifesteal: number,
+	thorns: number,
+	knockback: number,
+	pickupRange: number,
+	xpGain: number,
+	gold: number,
+	luck: number,
+	luckMult: number,
+	difficulty: number,
+	eliteDamage: number,
+	extraJumps: number,
+	jumpHeight: number,
+	statusChance: number,
+	statusDamage: number,
+	healing: number,
+	superEffective: number,
+	flinch: number,
+	bounces: number,
+	enemyAmount: number,
+	megaCrit: number,
+	overheal: number,
+	powerup: number,
+	eliteSpawn: number,
+	slam: number,
+	typeBoost: { [string]: number },
+}
+
+export type TransformationStage = {
+	stage: number,
+	unlockLevel: number,
+	name: string,
+	spriteKey: string,
+	usesAuraLayer: boolean,
+	auraColorHex: string,
+}
+
+export type SpeciesDef = {
+	id: string,
+	name: string,
+	archetypeTag: string,
+	role: string,
+	obtention: ObtentionMethod,
+	primaryAffinity: Affinity,
+	secondaryAffinity: Affinity,
+	baseStats: BaseStatBlock,
+	passiveKey: string,
+	passiveName: string,
+	passiveDesc: string,
+	signatureMoveId: string,
+	ultimateId: string,
+	ultimateName: string,
+	signatureFusionId: string,
+	transformations: { TransformationStage },
+}
+
+export type MoveDef = {
+	id: string,
+	name: string,
+	affinity: Affinity,
+	damageClass: DamageClass,
+	archetype: MoveArchetype,
+	mvpReady: boolean,
+	isSignature: boolean,
+	isFusion: boolean,
+	fusionParents: { string }?,
+	basePower: number,
+	cooldown: number,
+	reachStuds: number,
+	areaRadiusStuds: number,
+	projSpeedStuds: number,
+	projectiles: number,
+	duration: number,
+	knockback: number,
+	status: StatusEffect?,
+	statusChance: number,
+	maxLevel: number,
+	levelPowerStep: number,
+	levelCooldownScale: number,
+}
+
+export type EnemyRole = "normal" | "elite" | "totem" | "summoner" | "champion" | "alpha" | "boss"
+
+export type HitContext = {
+	basePower: number,
+	affinity: Affinity,
+	damageClass: DamageClass,
+	attackerStats: ComputedStats,
+	attackerAffinities: { Affinity },
+	defenderAffinities: { Affinity },
+	defenderRole: EnemyRole?,
+	weather: WeatherKind?,
+	inverseChart: boolean?,
+	weatherProof: boolean?,
+	runDamageMult: number?,
+	dynamicMult: number?,
+	bossPhaseMult: number?,
+	critBonus: number?,
+	adaptability: boolean?,
+	fixedDamage: boolean?,
+	defenderCursed: boolean?,
+	defenderFrozen: boolean?,
+	shatterStacks: number?,
+	veilMult: number?,
+	overcritFactor: number?,
+	rngNext: (() -> number)?,
+}
+
+export type HitResult = {
+	damage: number,
+	effectiveness: number,
+	isSuperEffective: boolean,
+	isCrit: boolean,
+	isOvercrit: boolean,
+	stabMult: number,
+}
+
+return {}
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="10">
+        <Properties>
+          <string name="Name">HeightGrid</string>
+          <string name="Source"><![CDATA[--!strict
+-- HeightGrid: O(1) bilinear heightmap, normals, water/ice queries, and solid-box collision resolution.
+-- Pure Luau (zero game:GetService calls) so it can be shared 1:1 between Server, Client, and Lune tests.
+
+local DeterministicRng = require("./DeterministicRng")
+
+export type SolidBox = {
+	x0: number,
+	z0: number,
+	x1: number,
+	z1: number,
+}
+
+export type GridConfig = {
+	worldSize: number, -- total width/depth in studs (centered at 0,0 -> [-half, +half])
+	cellStuds: number, -- spacing between height samples in studs (e.g. 8 studs)
+	waterLevel: number?,
+	iceFrozen: boolean?,
+	walkMargin: number?,
+}
+
+local HeightGrid = {}
+HeightGrid.__index = HeightGrid
+
+export type Grid = typeof(setmetatable(
+	{} :: {
+		worldSize: number,
+		halfSize: number,
+		cellStuds: number,
+		invCell: number,
+		dim: number, -- samples per side (cells + 1)
+		walkLim: number,
+		waterLevel: number,
+		hasWater: boolean,
+		frozen: boolean,
+		heights: buffer, -- f32 array of dim * dim
+		solidBoxes: { SolidBox },
+	},
+	HeightGrid
+))
+
+local DEFAULT_BOSQUE_SEED = 20261219
+local DEFAULT_WORLD_SIZE = 960 -- ~274 m at 3.5 studs/m
+local DEFAULT_CELL_STUDS = 8 -- 121x121 samples = ~58 KB buffer
+
+local function smoothstep(edge0: number, edge1: number, x: number): number
+	local t = math.clamp((x - edge0) / (edge1 - edge0), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+-- Fast deterministic 2D value noise (pure math, zero allocations)
+local function hash2D(ix: number, iz: number, seed: number): number
+	local h = bit32.bxor(ix * 374761393, iz * 668265263)
+	h = bit32.bxor(h, seed)
+	h = bit32.bxor(h, bit32.rshift(h, 13))
+	local lo = bit32.band(h, 0xFFFF)
+	local hi = bit32.rshift(h, 16)
+	local prod = bit32.band(lo * 12741 + bit32.lshift(bit32.band(hi * 12741, 0xFFFF), 16), 0xFFFFFFFF)
+	return bit32.band(bit32.bxor(prod, bit32.rshift(prod, 16)), 0xFFFF) / 65535
+end
+
+local function valueNoise2D(x: number, z: number, seed: number): number
+	local ix = math.floor(x)
+	local iz = math.floor(z)
+	local fx = x - ix
+	local fz = z - iz
+	local ux = fx * fx * (3 - 2 * fx)
+	local uz = fz * fz * (3 - 2 * fz)
+
+	local a = hash2D(ix, iz, seed)
+	local b = hash2D(ix + 1, iz, seed)
+	local c = hash2D(ix, iz + 1, seed)
+	local d = hash2D(ix + 1, iz + 1, seed)
+
+	local top = a + (b - a) * ux
+	local bot = c + (d - c) * ux
+	return top + (bot - top) * uz
+end
+
+local function fbm2D(x: number, z: number, seed: number): number
+	local v = 0
+	local amp = 0.55
+	local freq = 1.0
+	for i = 1, 3 do
+		v += (valueNoise2D(x * freq, z * freq, seed + i * 97) * 2 - 1) * amp
+		amp *= 0.45
+		freq *= 2.05
+	end
+	return v
+end
+
+function HeightGrid.fromFunction(config: GridConfig, heightFn: (number, number) -> number): Grid
+	local worldSize = config.worldSize
+	local cellStuds = config.cellStuds
+	local cells = math.max(2, math.round(worldSize / cellStuds))
+	local actualWorld = cells * cellStuds
+	local halfSize = actualWorld * 0.5
+	local dim = cells + 1
+	local buf = buffer.create(dim * dim * 4)
+
+	for iz = 0, cells do
+		local wz = -halfSize + iz * cellStuds
+		local rowOffset = iz * dim
+		for ix = 0, cells do
+			local wx = -halfSize + ix * cellStuds
+			local h = heightFn(wx, wz)
+			buffer.writef32(buf, (rowOffset + ix) * 4, h)
+		end
+	end
+
+	local waterLevel = config.waterLevel or -999
+	local walkMargin = config.walkMargin or 24
+
+	local self = setmetatable({
+		worldSize = actualWorld,
+		halfSize = halfSize,
+		cellStuds = cellStuds,
+		invCell = 1 / cellStuds,
+		dim = dim,
+		walkLim = math.max(16, halfSize - walkMargin),
+		waterLevel = waterLevel,
+		hasWater = config.waterLevel ~= nil,
+		frozen = config.iceFrozen == true,
+		heights = buf,
+		solidBoxes = {},
+	}, HeightGrid)
+
+	return self
+end
+
+-- Deterministic generator for MVP Map #1: Aldea / Bosque Místico de Entrenamiento
+-- Zone layout encoded in terrain relief:
+--   Center (r < 75): flat training clearing (y = 0)
+--   South (z > 140): shallow winding river valley (waterLevel = -3.2)
+--   North (z < -180): elevated temple plateau (+10 studs with gradual ramps)
+--   Outer hills & perimeter ridge (r > 430)
+function HeightGrid.buildBosqueMistico(seed: number?): Grid
+	local s = seed or DEFAULT_BOSQUE_SEED
+
+	local function bosqueHeight(x: number, z: number): number
+		local distCenter = math.sqrt(x * x + z * z)
+		-- Keep central spawn clearing flat
+		local clearingMask = smoothstep(55, 125, distCenter)
+
+		-- Gentle rolling hills across the forest
+		local hills = fbm2D(x * 0.0045, z * 0.0045, s) * 14.0 * clearingMask
+
+		-- Winding river channel in the southern valley (around z = 190 + sin(x)*35)
+		local riverCenterZ = 185 + math.sin(x * 0.012) * 38
+		local distRiver = math.abs(z - riverCenterZ)
+		local riverCarve = (1 - smoothstep(14, 46, distRiver)) * 7.5 * smoothstep(70, 120, distCenter)
+
+		-- Northern Mountain / Temple plateau (z < -170, |x| < 180)
+		local plateauMask = (1 - smoothstep(120, 210, math.abs(x))) * smoothstep(-140, -230, z)
+		local plateau = plateauMask * 11.0
+
+		-- Dirt road flattening along cross axes (x ≈ 0 and z ≈ 0) so navigation stays readable
+		local roadDist = math.min(math.abs(x + math.sin(z * 0.01) * 18), math.abs(z + math.cos(x * 0.01) * 18))
+		local roadFlat = smoothstep(10, 28, roadDist)
+
+		local h = (hills * (0.35 + 0.65 * roadFlat)) + plateau - riverCarve
+
+		-- Outer rim hills near border so player sees natural boundary
+		local rim = smoothstep(420, 475, math.max(math.abs(x), math.abs(z))) * 26.0
+		return h + rim
+	end
+
+	local grid = HeightGrid.fromFunction({
+		worldSize = DEFAULT_WORLD_SIZE,
+		cellStuds = DEFAULT_CELL_STUDS,
+		waterLevel = -3.2,
+		iceFrozen = false,
+		walkMargin = 36,
+	}, bosqueHeight)
+
+	-- Register shrine pillars around the central clearing & northern temple (deterministic obstacles)
+	local rng = DeterministicRng.new(s + 515)
+	for i = 0, 7 do
+		local ang = (i / 8) * math.pi * 2 + 0.25
+		local rad = 82
+		local px = math.cos(ang) * rad
+		local pz = math.sin(ang) * rad
+		-- Keep paths open (skip pillars close to axis roads)
+		if math.abs(px) > 22 and math.abs(pz) > 22 then
+			grid:addSolidBox(px - 3.5, pz - 3.5, px + 3.5, pz + 3.5)
+		end
+	end
+
+	-- Scatter 14 large boulders outside clearing
+	for _ = 1, 14 do
+		local bx = rng:range(-360, 360)
+		local bz = rng:range(-360, 360)
+		if math.sqrt(bx * bx + bz * bz) > 120 and not grid:inWater(bx, bz) then
+			local half = rng:range(4, 7)
+			grid:addSolidBox(bx - half, bz - half, bx + half, bz + half)
+		end
+	end
+
+	return grid
+end
+
+function HeightGrid.sampleIndex(self: Grid, ix: number, iz: number): number
+	local cx = math.clamp(ix, 0, self.dim - 1)
+	local cz = math.clamp(iz, 0, self.dim - 1)
+	return buffer.readf32(self.heights, (cz * self.dim + cx) * 4)
+end
+
+-- O(1) bilinear height interpolation
+function HeightGrid.heightAt(self: Grid, x: number, z: number): number
+	local gx = (x + self.halfSize) * self.invCell
+	local gz = (z + self.halfSize) * self.invCell
+	local ix = math.clamp(math.floor(gx), 0, self.dim - 2)
+	local iz = math.clamp(math.floor(gz), 0, self.dim - 2)
+	local fx = math.clamp(gx - ix, 0, 1)
+	local fz = math.clamp(gz - iz, 0, 1)
+
+	local h00 = self:sampleIndex(ix, iz)
+	local h10 = self:sampleIndex(ix + 1, iz)
+	local h01 = self:sampleIndex(ix, iz + 1)
+	local h11 = self:sampleIndex(ix + 1, iz + 1)
+
+	local top = h00 + (h10 - h00) * fx
+	local bot = h01 + (h11 - h01) * fx
+	return top + (bot - top) * fz
+end
+
+-- Effective walkable surface (includes frozen ice / water floor semantics)
+function HeightGrid.surface(self: Grid, x: number, z: number): number
+	local h = self:heightAt(x, z)
+	if self.hasWater and self.frozen and h < self.waterLevel then
+		return self.waterLevel
+	end
+	return h
+end
+
+-- Approximate unit surface normal (nx, ny, nz) via central finite differences
+function HeightGrid.normal(self: Grid, x: number, z: number): (number, number, number)
+	local eps = self.cellStuds * 0.5
+	local hx1 = self:heightAt(x + eps, z)
+	local hx0 = self:heightAt(x - eps, z)
+	local hz1 = self:heightAt(x, z + eps)
+	local hz0 = self:heightAt(x, z - eps)
+
+	local nx = -(hx1 - hx0) / (2 * eps)
+	local ny = 1.0
+	local nz = -(hz1 - hz0) / (2 * eps)
+	local len = math.sqrt(nx * nx + ny * ny + nz * nz)
+	if len <= 1e-6 then
+		return 0, 1, 0
+	end
+	return nx / len, ny / len, nz / len
+end
+
+function HeightGrid.waterAt(self: Grid, _x: number, _z: number): number
+	return self.waterLevel
+end
+
+function HeightGrid.inWater(self: Grid, x: number, z: number): boolean
+	if not self.hasWater then
+		return false
+	end
+	return self:heightAt(x, z) < self.waterLevel - 0.15
+end
+
+function HeightGrid.isIce(self: Grid, x: number, z: number): boolean
+	if not (self.hasWater and self.frozen) then
+		return false
+	end
+	return self:heightAt(x, z) < self.waterLevel
+end
+
+function HeightGrid.inBounds(self: Grid, x: number, z: number, margin: number?): boolean
+	local lim = self.halfSize - (margin or 0)
+	return math.abs(x) <= lim and math.abs(z) <= lim
+end
+
+function HeightGrid.addSolidBox(self: Grid, x0: number, z0: number, x1: number, z1: number)
+	table.insert(self.solidBoxes, {
+		x0 = math.min(x0, x1),
+		z0 = math.min(z0, z1),
+		x1 = math.max(x0, x1),
+		z1 = math.max(z0, z1),
+	})
+end
+
+function HeightGrid.inSolid(self: Grid, x: number, z: number): boolean
+	for _, box in self.solidBoxes do
+		if x > box.x0 and x < box.x1 and z > box.z0 and z < box.z1 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Circle-vs-AABB push-out against all registered solid boxes + world walkLim clamp
+function HeightGrid.resolve(self: Grid, x: number, z: number, radius: number): (number, number, boolean)
+	local rx = x
+	local rz = z
+	local hit = false
+
+	for _, box in self.solidBoxes do
+		local closestX = math.clamp(rx, box.x0, box.x1)
+		local closestZ = math.clamp(rz, box.z0, box.z1)
+		local dx = rx - closestX
+		local dz = rz - closestZ
+		local distSq = dx * dx + dz * dz
+
+		if distSq < radius * radius then
+			hit = true
+			if distSq > 1e-6 then
+				local dist = math.sqrt(distSq)
+				local push = radius - dist
+				rx += (dx / dist) * push
+				rz += (dz / dist) * push
+			else
+				-- Inside AABB: push out along nearest edge
+				local dLeft = math.abs(rx - box.x0)
+				local dRight = math.abs(box.x1 - rx)
+				local dTop = math.abs(rz - box.z0)
+				local dBot = math.abs(box.z1 - rz)
+				local m = math.min(dLeft, dRight, dTop, dBot)
+				if m == dLeft then
+					rx = box.x0 - radius
+				elseif m == dRight then
+					rx = box.x1 + radius
+				elseif m == dTop then
+					rz = box.z0 - radius
+				else
+					rz = box.z1 + radius
+				end
+			end
+		end
+	end
+
+	local lim = self.walkLim
+	if rx < -lim then
+		rx = -lim
+		hit = true
+	elseif rx > lim then
+		rx = lim
+		hit = true
+	end
+	if rz < -lim then
+		rz = -lim
+		hit = true
+	elseif rz > lim then
+		rz = lim
+		hit = true
+	end
+
+	return rx, rz, hit
+end
+
+-- Find a nearby free, dry spot for stuck-rescue or safe spawning
+function HeightGrid.freeSpot(self: Grid, originX: number, originZ: number, radius: number): (number, number)
+	for ring = 1, 8 do
+		local dist = ring * 14
+		for step = 0, 11 do
+			local ang = (step / 12) * math.pi * 2
+			local cx = math.clamp(originX + math.cos(ang) * dist, -self.walkLim, self.walkLim)
+			local cz = math.clamp(originZ + math.sin(ang) * dist, -self.walkLim, self.walkLim)
+			if not self:inSolid(cx, cz) and not self:inWater(cx, cz) then
+				local rx, rz, hit = self:resolve(cx, cz, radius)
+				if not hit then
+					return rx, rz
+				end
+			end
+		end
+	end
+	return 0, 0
+end
+
+return HeightGrid
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="11">
+        <Properties>
+          <string name="Name">PacketCodec</string>
+          <string name="Source"><![CDATA[--!strict
+--[[
+	PacketCodec: codifica snapshots de enemigos en `buffer` para UnreliableRemoteEvent.
+	Roblox descarta payloads > 1000 bytes, así que cada chunk se limita a 840 bytes.
+
+	Formato de chunk:
+	  Cabecera (4 bytes): tickId:u16 | chunkIdx:u8 | count:u8
+	  Por enemigo (12 bytes): id:u16 | x:i16 | z:i16 | y:i16 | hpPct:u8 | state:u8 | facing:u8 | flags:u8
+	  - Posiciones en studs cuantizadas con POS_SCALE (1/8 stud), saturadas al rango i16.
+	  - facing: ángulo en radianes cuantizado a 0..255 (paso = 2*pi/256).
+	  - hpPct, state, flags: enteros saturados a 0..255.
+	Módulo puro (sin servicios de Roblox) para poder testearlo en Lune.
+]]
+
+local PacketCodec = {}
+
+export type Entry = {
+	id: number,
+	x: number,
+	y: number,
+	z: number,
+	hpPct: number,
+	state: number,
+	facing: number,
+	flags: number,
+}
+
+local HEADER_BYTES = 4
+local ENTRY_BYTES = 12
+local MAX_CHUNK_BYTES = 840
+local POS_SCALE = 8
+local TAU = 2 * math.pi
+
+-- (840 - 4) / 12 = 69.67 -> 69 enemigos por chunk.
+local MAX_PER_CHUNK = math.floor((MAX_CHUNK_BYTES - HEADER_BYTES) / ENTRY_BYTES)
+assert(MAX_PER_CHUNK == 69, "PacketCodec: MAX_PER_CHUNK debe ser 69")
+assert(HEADER_BYTES + MAX_PER_CHUNK * ENTRY_BYTES <= MAX_CHUNK_BYTES, "PacketCodec: chunk excede 840 bytes")
+
+PacketCodec.HEADER_BYTES = HEADER_BYTES
+PacketCodec.ENTRY_BYTES = ENTRY_BYTES
+PacketCodec.MAX_CHUNK_BYTES = MAX_CHUNK_BYTES
+PacketCodec.MAX_PER_CHUNK = MAX_PER_CHUNK
+PacketCodec.POS_SCALE = POS_SCALE
+
+-- Redondea y satura un valor entero al rango [lo, hi].
+local function clampInt(v: number, lo: number, hi: number): number
+	local q = math.round(v)
+	if q < lo then
+		return lo
+	elseif q > hi then
+		return hi
+	end
+	return q
+end
+
+-- Posición en studs -> entero i16 con escala POS_SCALE.
+local function quantizePos(v: number): number
+	return clampInt(v * POS_SCALE, -32768, 32767)
+end
+
+-- Ángulo en radianes -> índice 0..255 (envuelve a [0, 2*pi) primero).
+local function quantizeFacing(angle: number): number
+	local turn = angle % TAU
+	return math.floor(turn / TAU * 256 + 0.5) % 256
+end
+
+-- Codifica una lista de enemigos en uno o más buffers de como máximo 840 bytes.
+-- Con 0 entradas devuelve un único chunk con count = 0 (útil como latido del tick).
+function PacketCodec.encodeSnapshot(tickId: number, entries: { Entry }): { buffer }
+	local total = #entries
+	local chunkCount = math.max(1, math.ceil(total / MAX_PER_CHUNK))
+	assert(chunkCount <= 256, "PacketCodec: demasiados chunks (chunkIdx es u8)")
+
+	local tick = math.floor(tickId) % 65536
+	local chunks: { buffer } = {}
+
+	for c = 0, chunkCount - 1 do
+		local first = c * MAX_PER_CHUNK + 1
+		local last = math.min(total, first + MAX_PER_CHUNK - 1)
+		local count = math.max(0, last - first + 1)
+
+		local buf = buffer.create(HEADER_BYTES + count * ENTRY_BYTES)
+		buffer.writeu16(buf, 0, tick)
+		buffer.writeu8(buf, 2, c)
+		buffer.writeu8(buf, 3, count)
+
+		for i = 0, count - 1 do
+			local e = entries[first + i]
+			local o = HEADER_BYTES + i * ENTRY_BYTES
+			buffer.writeu16(buf, o, clampInt(e.id, 0, 65535))
+			buffer.writei16(buf, o + 2, quantizePos(e.x))
+			buffer.writei16(buf, o + 4, quantizePos(e.z))
+			buffer.writei16(buf, o + 6, quantizePos(e.y))
+			buffer.writeu8(buf, o + 8, clampInt(e.hpPct, 0, 255))
+			buffer.writeu8(buf, o + 9, clampInt(e.state, 0, 255))
+			buffer.writeu8(buf, o + 10, quantizeFacing(e.facing))
+			buffer.writeu8(buf, o + 11, clampInt(e.flags, 0, 255))
+		end
+
+		chunks[c + 1] = buf
+	end
+
+	return chunks
+end
+
+-- Decodifica un chunk. Lanza error si la longitud no coincide con la cabecera.
+function PacketCodec.decodeChunk(buf: buffer): (number, number, { Entry })
+	local len = buffer.len(buf)
+	assert(len >= HEADER_BYTES, "PacketCodec: chunk más corto que la cabecera")
+
+	local tickId = buffer.readu16(buf, 0)
+	local chunkIdx = buffer.readu8(buf, 2)
+	local count = buffer.readu8(buf, 3)
+	assert(len == HEADER_BYTES + count * ENTRY_BYTES, "PacketCodec: longitud inconsistente con count")
+
+	local entries: { Entry } = {}
+	for i = 0, count - 1 do
+		local o = HEADER_BYTES + i * ENTRY_BYTES
+		entries[i + 1] = {
+			id = buffer.readu16(buf, o),
+			x = buffer.readi16(buf, o + 2) / POS_SCALE,
+			z = buffer.readi16(buf, o + 4) / POS_SCALE,
+			y = buffer.readi16(buf, o + 6) / POS_SCALE,
+			hpPct = buffer.readu8(buf, o + 8),
+			state = buffer.readu8(buf, o + 9),
+			facing = buffer.readu8(buf, o + 10) / 256 * TAU,
+			flags = buffer.readu8(buf, o + 11),
+		}
+	end
+
+	return tickId, chunkIdx, entries
+end
+
+--[[
+	ClientMotion (UnreliableRemoteEvent, cliente -> servidor, 20 Hz).
+	Formato de 20 bytes (little-endian, sin alineación):
+	  seq:u16 (0) | flags:u8 (2) | pad:u8 (3) | x:f32 (4) | y:f32 (8) | z:f32 (12) | t:f32 (16)
+	- seq envuelve en 65535 -> 0; el validador lo trata con aritmética modular.
+	- t es os.clock() del cliente: informativo, el servidor no confía en él para dt.
+]]
+
+export type Motion = {
+	seq: number,
+	x: number,
+	y: number,
+	z: number,
+	t: number,
+	flags: number,
+}
+
+-- Bits de `flags` (ver contrato ClientMotion en TAREAS_FASE1.md).
+PacketCodec.MotionFlags = table.freeze({
+	Dashing = 1,
+	Airborne = 2,
+	Diving = 4,
+	Gliding = 8,
+	WallClimb = 16,
+})
+
+local MOTION_BYTES = 20
+PacketCodec.MOTION_BYTES = MOTION_BYTES
+
+-- Codifica un Motion en un buffer de 20 bytes. seq se reduce módulo 65536 y flags se satura a u8.
+-- Las posiciones no finitas (NaN/inf) se codifican tal cual: el validador del servidor las rechaza.
+function PacketCodec.encodeMotion(m: Motion): buffer
+	local buf = buffer.create(MOTION_BYTES)
+	buffer.writeu16(buf, 0, math.floor(m.seq) % 65536)
+	buffer.writeu8(buf, 2, clampInt(m.flags, 0, 255))
+	buffer.writeu8(buf, 3, 0)
+	buffer.writef32(buf, 4, m.x)
+	buffer.writef32(buf, 8, m.y)
+	buffer.writef32(buf, 12, m.z)
+	buffer.writef32(buf, 16, m.t)
+	return buf
+end
+
+-- Decodifica un buffer ClientMotion. No lanza error ante datos mal formados:
+-- devuelve nil y un motivo si la longitud no es exactamente MOTION_BYTES.
+function PacketCodec.decodeMotion(buf: buffer): (Motion?, string?)
+	local len = buffer.len(buf)
+	if len ~= MOTION_BYTES then
+		return nil, string.format("longitud de ClientMotion %d, se esperaban %d", len, MOTION_BYTES)
+	end
+	return {
+		seq = buffer.readu16(buf, 0),
+		flags = buffer.readu8(buf, 2),
+		x = buffer.readf32(buf, 4),
+		y = buffer.readf32(buf, 8),
+		z = buffer.readf32(buf, 12),
+		t = buffer.readf32(buf, 16),
+	}, nil
+end
+
+return PacketCodec
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">Remotes</string>
+          <string name="Source"><![CDATA[--!strict
+-- Fuente única de verdad de los nombres de Remotes (doc 02, sección 4).
+-- Solo el servidor crea las instancias (Remotes.setup); cliente y servidor las obtienen con Remotes.get.
+-- Los servicios de Roblox se obtienen dentro de funciones, nunca al cargar el módulo,
+-- para que las tablas de nombres puedan probarse en Lune.
+
+local Remotes = {}
+
+local FOLDER_NAME = "Remotes"
+local WAIT_TIMEOUT = 10
+
+-- 4.1 UnreliableRemoteEvents (alta frecuencia, tolerantes a pérdida)
+Remotes.Unreliable = table.freeze({
+	"EnemySnapshot", -- Server -> Client, buffer
+	"ProjectileSync", -- Server -> Client, buffer
+	"PickupSync", -- Server -> Client, buffer
+	"CombatFeedback", -- Server -> Client, buffer
+	"ClientMotion", -- Client -> Server, buffer
+})
+
+-- 4.2 RemoteEvents fiables (estado y acciones)
+Remotes.Events = table.freeze({
+	"PlayerAction", -- Client -> Server
+	"RunStateChanged", -- Server -> Client
+	"PlayerStatsSync", -- Server -> Client
+	"OfferUpgrade", -- Server -> Client
+	"SubmitUpgrade", -- Client -> Server
+	"BossEvent", -- Server -> Client
+	"CoopPauseVote", -- Bidireccional
+})
+
+-- 4.3 RemoteFunctions (solicitud-respuesta en lobby / meta)
+Remotes.Functions = table.freeze({
+	"GetProfile",
+	"SelectStarter",
+	"BuyLabUpgrade",
+	"StartMatch",
+	"GetLeaderboard",
+})
+
+-- Grupos con la clase de instancia que corresponde a cada uno.
+local GROUPS = table.freeze({
+	{ className = "UnreliableRemoteEvent", names = Remotes.Unreliable },
+	{ className = "RemoteEvent", names = Remotes.Events },
+	{ className = "RemoteFunction", names = Remotes.Functions },
+})
+
+-- Conjunto de nombres válidos para validar Remotes.get.
+local VALID_NAMES: { [string]: boolean } = {}
+for _, group in GROUPS do
+	for _, name in group.names do
+		VALID_NAMES[name] = true
+	end
+end
+
+-- Crea la carpeta Remotes en ReplicatedStorage con todas las instancias.
+-- Idempotente: no duplica nada si ya existe. Solo puede llamarse en el servidor.
+function Remotes.setup(): Folder
+	local runService = game:GetService("RunService")
+	assert(runService:IsServer(), "Remotes.setup solo puede ejecutarse en el servidor")
+
+	local replicatedStorage = game:GetService("ReplicatedStorage")
+	local folder = replicatedStorage:FindFirstChild(FOLDER_NAME)
+	if folder == nil then
+		local newFolder = Instance.new("Folder")
+		newFolder.Name = FOLDER_NAME
+		newFolder.Parent = replicatedStorage
+		folder = newFolder
+	end
+	assert(folder ~= nil and folder:IsA("Folder"), "ReplicatedStorage." .. FOLDER_NAME .. " no es una Folder")
+
+	for _, group in GROUPS do
+		for _, name in group.names do
+			if folder:FindFirstChild(name) == nil then
+				local remote = Instance.new(group.className)
+				remote.Name = name
+				remote.Parent = folder
+			end
+		end
+	end
+
+	return folder :: Folder
+end
+
+-- Devuelve la instancia de Remote con ese nombre (cliente o servidor).
+-- Espera hasta WAIT_TIMEOUT segundos a que el servidor haya creado la carpeta y el Remote.
+function Remotes.get(name: string): Instance
+	assert(VALID_NAMES[name] == true, "Remote desconocido: " .. tostring(name))
+
+	local replicatedStorage = game:GetService("ReplicatedStorage")
+	local folder = replicatedStorage:WaitForChild(FOLDER_NAME, WAIT_TIMEOUT)
+	assert(folder ~= nil, "Timeout esperando ReplicatedStorage." .. FOLDER_NAME)
+
+	local remote = folder:WaitForChild(name, WAIT_TIMEOUT)
+	assert(remote ~= nil, "Timeout esperando el Remote " .. name)
+	return remote
+end
+
+return Remotes
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="13">
+        <Properties>
+          <string name="Name">SpatialHash</string>
+          <string name="Source"><![CDATA[--!strict
+--[[
+	SpatialHash: rejilla uniforme 2D (ejes X/Z) para consultas espaciales de enemigos.
+	Módulo puro (sin servicios de Roblox ni Vector3) para poder testearlo en Lune.
+
+	Claves de celda enteras (sin strings): key = cx * CELL_KEY_STRIDE + cz.
+	Límite: |cz| < 2^25 para que la clave sea única (con cellSize = 3 studs
+	cubre más de ±100 millones de studs, de sobra para el mapa).
+
+	Cada id se guarda una sola vez; al actualizar solo se cambia de celda si
+	la celda nueva es distinta. Las celdas usan borrado por intercambio
+	(swap-remove) con el índice "slot" guardado por id, así que borrar es O(1).
+]]
+
+local SpatialHash = {}
+SpatialHash.__index = SpatialHash
+
+-- 2^26: multiplicador de la clave de celda (ver cabecera).
+local CELL_KEY_STRIDE = 67108864
+
+type Rec = {
+	x: number,
+	z: number,
+	key: number,
+	slot: number,
+}
+
+export type SpatialHashObj = {
+	cellSize: number,
+	inv: number,
+	cells: { [number]: { number } },
+	recs: { [number]: Rec },
+	n: number,
+	insert: (self: SpatialHashObj, id: number, x: number, z: number) -> (),
+	update: (self: SpatialHashObj, id: number, x: number, z: number) -> (),
+	remove: (self: SpatialHashObj, id: number) -> (),
+	queryRadius: (self: SpatialHashObj, x: number, z: number, r: number, out: { number }?) -> { number },
+	clear: (self: SpatialHashObj) -> (),
+	count: (self: SpatialHashObj) -> number,
+}
+
+-- Clave entera única para la celda (cx, cz).
+local function cellKey(cx: number, cz: number): number
+	return cx * CELL_KEY_STRIDE + cz
+end
+
+-- Clave de la celda que contiene el punto (x, z).
+local function keyAt(self: SpatialHashObj, x: number, z: number): number
+	return cellKey(math.floor(x * self.inv), math.floor(z * self.inv))
+end
+
+-- Saca `id` de su celda actual (swap-remove) y limpia la celda si queda vacía.
+local function detach(self: SpatialHashObj, id: number, rec: Rec)
+	local cell = self.cells[rec.key]
+	local last = #cell
+	local movedId = cell[last]
+	cell[rec.slot] = movedId
+	cell[last] = nil
+	if movedId ~= id then
+		self.recs[movedId].slot = rec.slot
+	end
+	if last == 1 then
+		self.cells[rec.key] = nil
+	end
+end
+
+-- Añade `id` a la celda `key` y actualiza su registro.
+local function attach(self: SpatialHashObj, id: number, rec: Rec, key: number)
+	local cell = self.cells[key]
+	if cell == nil then
+		cell = {}
+		self.cells[key] = cell
+	end
+	local slot = #cell + 1
+	cell[slot] = id
+	rec.key = key
+	rec.slot = slot
+end
+
+function SpatialHash.new(cellSize: number): SpatialHashObj
+	assert(cellSize > 0, "SpatialHash: cellSize debe ser > 0")
+	local self = {
+		cellSize = cellSize,
+		inv = 1 / cellSize,
+		cells = {},
+		recs = {},
+		n = 0,
+	}
+	return setmetatable(self, SpatialHash) :: any
+end
+
+-- Inserta un id nuevo. Si el id ya existe, equivale a update.
+function SpatialHash.insert(self: SpatialHashObj, id: number, x: number, z: number)
+	if self.recs[id] ~= nil then
+		SpatialHash.update(self, id, x, z)
+		return
+	end
+	local rec: Rec = { x = x, z = z, key = 0, slot = 0 }
+	attach(self, id, rec, keyAt(self, x, z))
+	self.recs[id] = rec
+	self.n = self.n + 1
+end
+
+-- Actualiza la posición de `id`. Solo cambia de celda si la celda nueva es distinta.
+-- Si el id no existe, lo inserta.
+function SpatialHash.update(self: SpatialHashObj, id: number, x: number, z: number)
+	local rec = self.recs[id]
+	if rec == nil then
+		SpatialHash.insert(self, id, x, z)
+		return
+	end
+	rec.x = x
+	rec.z = z
+	local key = keyAt(self, x, z)
+	if key == rec.key then
+		return
+	end
+	detach(self, id, rec)
+	attach(self, id, rec, key)
+end
+
+-- Elimina `id`. No hace nada si no existe.
+function SpatialHash.remove(self: SpatialHashObj, id: number)
+	local rec = self.recs[id]
+	if rec == nil then
+		return
+	end
+	detach(self, id, rec)
+	self.recs[id] = nil
+	self.n = self.n - 1
+end
+
+-- Devuelve los ids con distancia <= r a (x, z) (comparación exacta con cuadrados).
+-- Si `out` se pasa, se reutiliza: se vacía antes de rellenarlo y se devuelve el mismo.
+function SpatialHash.queryRadius(self: SpatialHashObj, x: number, z: number, r: number, out: { number }?): { number }
+	local result: { number } = out or {}
+	for i = #result, 1, -1 do
+		result[i] = nil
+	end
+	if r < 0 then
+		return result
+	end
+
+	local inv = self.inv
+	local r2 = r * r
+	local minCx = math.floor((x - r) * inv)
+	local maxCx = math.floor((x + r) * inv)
+	local minCz = math.floor((z - r) * inv)
+	local maxCz = math.floor((z + r) * inv)
+	local cells = self.cells
+	local recs = self.recs
+	local n = 0
+
+	for cx = minCx, maxCx do
+		for cz = minCz, maxCz do
+			local cell = cells[cellKey(cx, cz)]
+			if cell ~= nil then
+				for i = 1, #cell do
+					local id = cell[i]
+					local rec = recs[id]
+					local dx = rec.x - x
+					local dz = rec.z - z
+					if dx * dx + dz * dz <= r2 then
+						n = n + 1
+						result[n] = id
+					end
+				end
+			end
+		end
+	end
+	return result
+end
+
+-- Vacía la rejilla por completo.
+function SpatialHash.clear(self: SpatialHashObj)
+	self.cells = {}
+	self.recs = {}
+	self.n = 0
+end
+
+-- Número de ids almacenados.
+function SpatialHash.count(self: SpatialHashObj): number
+	return self.n
+end
+
+return SpatialHash
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">StatEngine</string>
+          <string name="Source"><![CDATA[--!strict
+-- Stat normalization, 2-pass bucket modifier stacking, stat caps, and hyperbolic armor DR (pure Luau)
+
+local GameTypes = require("./GameTypes")
+local GameConstants = require("./GameConstants")
+
+type BaseStatBlock = GameTypes.BaseStatBlock
+type ComputedStats = GameTypes.ComputedStats
+type StatModifier = GameTypes.StatModifier
+
+local StatEngine = {}
+
+-- Physical / Special base scaling from normalized offensive stat
+local function offensiveRatio(normStat: number): number
+	-- Centered around 1.0 when stat == average (normStat == 1.0)
+	return 0.85 + 0.15 * normStat
+end
+
+function StatEngine.armorReduction(armor: number): number
+	if armor ~= armor then
+		return 0
+	end
+	if armor >= 1e12 then
+		return GameConstants.ARMOR_MAX_DR
+	end
+	local safeArmor = math.max(GameConstants.ARMOR_MIN_EFFECTIVE, armor)
+	return math.min(GameConstants.ARMOR_MAX_DR, safeArmor / (safeArmor + GameConstants.ARMOR_HALF_POINT))
+end
+
+function StatEngine.normalizeBaseStats(
+	base: BaseStatBlock,
+	evoStage: number?,
+	growth: number?,
+	labBonuses: { [string]: number }?
+): ComputedStats
+	local total = math.max(1, base.hp + base.atk + base.def + base.spa + base.spd + base.spe)
+	local function n(v: number): number
+		return (v / total) * 6
+	end
+
+	local stages = math.max(0, (evoStage or 0) + (growth or 0))
+	local evoMult = 1 + stages * GameConstants.EVO_STAGE_BONUS
+
+	local stats: ComputedStats = {
+		maxHp = math.round((70 + 45 * n(base.hp)) * evoMult),
+		regen = 0.25 + 0.25 * n(base.hp),
+		armor = 6 * n(base.def) + 3 * n(base.spd),
+		evasion = 0.02 + 0.02 * n(base.spe),
+		shieldMax = 0,
+		moveSpeed = 0.92 + 0.12 * n(base.spe),
+		damage = evoMult,
+		physical = offensiveRatio(n(base.atk)),
+		special = offensiveRatio(n(base.spa)),
+		attackSpeed = 1.0,
+		projectiles = 0,
+		area = 1.0,
+		duration = 1.0,
+		projSpeed = 1.0,
+		critChance = GameConstants.BASE_CRIT_CHANCE,
+		critDamage = GameConstants.BASE_CRIT_DAMAGE,
+		lifesteal = 0,
+		thorns = 0,
+		knockback = 1.0,
+		pickupRange = GameConstants.PLAYER_PICKUP_RANGE_STUDS,
+		xpGain = 1.0,
+		gold = 1.0,
+		luck = 0,
+		luckMult = 1.0,
+		difficulty = 1.0,
+		eliteDamage = 1.0,
+		extraJumps = 0,
+		jumpHeight = 1.0,
+		statusChance = 1.0,
+		statusDamage = 1.0,
+		healing = 1.0,
+		superEffective = 1.0,
+		flinch = 0,
+		bounces = 0,
+		enemyAmount = 1.0,
+		megaCrit = 0,
+		overheal = 0,
+		powerup = 1.0,
+		eliteSpawn = 1.0,
+		slam = 1.0,
+		typeBoost = {},
+	}
+
+	if labBonuses then
+		local statsAny = stats :: { [string]: any }
+		for key, delta in labBonuses do
+			if type(statsAny[key]) == "number" then
+				statsAny[key] += delta
+			end
+		end
+	end
+
+	return stats
+end
+
+-- Two-pass stacking matching reference engine:
+-- Pass 1: All additive modifiers applied first.
+-- Pass 2: Within each source bucket, positive multipliers (mul >= 1) stack additively (1 + sum(mul - 1)),
+--         distinct buckets multiply together, and penalties (mul < 1) always multiply directly.
+function StatEngine.applyModifierGroups(stats: ComputedStats, groups: { { StatModifier } }): ComputedStats
+	local statsAny = stats :: { [string]: any }
+
+	-- Pass 1: Additive bonuses
+	for _, group in groups do
+		for _, mod in group do
+			local addVal = mod.add
+			if addVal ~= nil and type(statsAny[mod.stat]) == "number" then
+				statsAny[mod.stat] += addVal
+			end
+		end
+	end
+
+	-- Pass 2: Bucketed multipliers & direct penalties
+	for _, group in groups do
+		local bucketPos: { [string]: number } = {}
+		for _, mod in group do
+			local mulVal = mod.mul
+			if mulVal ~= nil and type(statsAny[mod.stat]) == "number" then
+				if mulVal < 1 then
+					statsAny[mod.stat] *= mulVal
+				else
+					bucketPos[mod.stat] = (bucketPos[mod.stat] or 0) + (mulVal - 1)
+				end
+			end
+		end
+		for statKey, bonusSum in bucketPos do
+			statsAny[statKey] *= (1 + bonusSum)
+		end
+	end
+
+	return stats
+end
+
+function StatEngine.applyCaps(stats: ComputedStats): ComputedStats
+	stats.evasion = math.min(GameConstants.EVASION_CAP, math.max(0, stats.evasion))
+	stats.megaCrit = math.clamp(stats.critChance - 1.0, 0, 1.0)
+	stats.critChance = math.clamp(stats.critChance, 0, 1.0)
+	stats.overheal = math.clamp(stats.overheal, 0, GameConstants.OVERHEAL_CAP)
+	stats.luckMult = 1 + stats.luck / 100
+	stats.attackSpeed = math.max(GameConstants.ATTACK_SPEED_FLOOR, stats.attackSpeed)
+	stats.maxHp = math.max(1, math.round(stats.maxHp))
+	return stats
+end
+
+function StatEngine.computeStats(
+	base: BaseStatBlock,
+	evoStage: number?,
+	growth: number?,
+	labBonuses: { [string]: number }?,
+	modifierGroups: { { StatModifier } }?
+): ComputedStats
+	local stats = StatEngine.normalizeBaseStats(base, evoStage, growth, labBonuses)
+	if modifierGroups then
+		StatEngine.applyModifierGroups(stats, modifierGroups)
+	end
+	return StatEngine.applyCaps(stats)
+end
+
+return table.freeze(StatEngine)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">XpCurve</string>
+          <string name="Source"><![CDATA[--!strict
+-- XP progression curve, 2x Quick Classic Director scaling, Virtual Mass, and Scoring (pure Luau)
+
+local GameConstants = require("./GameConstants")
+
+local STAGE_HP_BASE = { 1.0, 5.5, 13.0, 20.0 }
+local STAGE_HP_QUAD = { 0.15, 0.07, 0.05, 0.05 }
+local STAGE_DMG_BASE = { 1.0, 2.0, 3.1, 3.4 }
+
+local XpCurve = {}
+
+-- Exact reference XP curve: round(8 + 5.5*L + L^1.8)
+-- Verified live: xpToNext(1) = 15, xpToNext(2) = 22
+function XpCurve.xpToNext(level: number): number
+	local l = math.max(1, math.floor(level))
+	return math.round(8 + 5.5 * l + (l ^ 1.8))
+end
+
+-- Total cumulative XP needed to reach `level` starting from Level 1
+-- Verified exact with Luau/JS math.round (half away from zero: xpToNext(1) = 15):
+-- totalToReach(1) = 0, totalToReach(2) = 15, totalToReach(24) = 4167, totalToReach(44) = 19369
+function XpCurve.totalToReach(level: number): number
+	local target = math.max(1, math.floor(level))
+	local sum = 0
+	for l = 1, target - 1 do
+		sum += XpCurve.xpToNext(l)
+	end
+	return sum
+end
+
+function XpCurve.levelFromTotalXp(totalXp: number): (number, number, number)
+	local xp = math.max(0, totalXp)
+	local level = 1
+	while true do
+		local need = XpCurve.xpToNext(level)
+		if xp < need then
+			return level, xp, need
+		end
+		xp -= need
+		level += 1
+	end
+end
+
+-- Effective reference seconds inside a zone (Quick Classic applies 2x time compression)
+function XpCurve.effectiveZoneSeconds(stageSeconds: number, isQuickClassic: boolean?): number
+	local t = math.max(0, stageSeconds)
+	if isQuickClassic == false then
+		return t
+	end
+	return t * GameConstants.CLASSIC_FAST_TIME_COMPRESSION
+end
+
+-- Credit Director income per second (Risk-of-Rain style curve from GDD section 5.7)
+function XpCurve.creditIncome(
+	stage: number,
+	effectiveSeconds: number,
+	difficultyMult: number?,
+	enemyAmountMult: number?,
+	finalSwarm: boolean?
+): number
+	local t = math.max(0, effectiveSeconds)
+	local s = math.max(1, stage)
+	local base = 0.7 + 0.014 * t + 0.5 * ((t / 60) ^ 1.75)
+	local stageFactor = 1 + (s - 1) * 0.35
+	local swarmMult = if finalSwarm then 6.0 else 1.0
+	return base * stageFactor * (difficultyMult or 1.0) * (enemyAmountMult or 1.0) * swarmMult
+end
+
+-- Virtual enemy mass cap & compression weight when exceeding client/server liveCap
+function XpCurve.virtualCap(stage: number, effectiveSeconds: number, tierCapMult: number?): number
+	local t = math.max(0, effectiveSeconds)
+	local s = math.max(1, stage)
+	local raw = (10 + 0.65 * t + 4.5 * ((t / 60) ^ 2)) * (1 + (s - 1) * 0.6) * (tierCapMult or 1.0)
+	return math.round(raw)
+end
+
+function XpCurve.virtualWeight(vCap: number, liveCap: number?): number
+	local cap = math.max(1, liveCap or GameConstants.DEFAULT_LIVE_CAP)
+	return math.max(1.0, vCap / cap)
+end
+
+-- Stage HP multiplier Zr(stage, effectiveMinutes)
+function XpCurve.stageHpMult(stage: number, effectiveMinutes: number): number
+	local idx = math.clamp(math.floor(stage), 1, 4)
+	local m = math.max(0, effectiveMinutes)
+	local delay = if idx == 1 then 1.5 else 0
+	local quad = math.max(0, m - delay)
+	return (1 + 0.3 * m + (quad * quad) * STAGE_HP_QUAD[idx]) * STAGE_HP_BASE[idx]
+end
+
+-- Stage Damage multiplier
+function XpCurve.stageDmgMult(stage: number, effectiveMinutes: number, lateTierMult: number?): number
+	local idx = math.clamp(math.floor(stage), 1, 4)
+	local m = math.max(0, effectiveMinutes)
+	return (1 + 0.13 * m) * STAGE_DMG_BASE[idx] * (lateTierMult or 1.0)
+end
+
+-- Diminishing-returns kill curve M(k) used for Meta Essence rewards
+function XpCurve.diminishingKills(kills: number): number
+	local k = math.max(0, kills)
+	return 0.04 * math.min(k, 5000)
+		+ 0.012 * math.max(0, math.min(k, 40000) - 5000)
+		+ 0.001 * math.max(0, math.min(k, 200000) - 40000)
+end
+
+-- Classic run score (GDD section 5.8)
+function XpCurve.runScore(
+	kills: number,
+	elapsedSeconds: number,
+	totalDamage: number,
+	stage: number,
+	bossesDefeated: number,
+	victory: boolean,
+	tierIndex: number?
+): number
+	local tier = math.clamp(tierIndex or 1, 1, 3)
+	local tierMult = GameConstants.DIFFICULTY_TIERS[tier].scoreMult
+	local base = kills * 2
+		+ elapsedSeconds * 3
+		+ totalDamage / 200
+		+ math.max(0, stage - 1) * 1500
+		+ bossesDefeated * 800
+		+ (if victory then 6000 else 0)
+	return math.round(math.round(base) * tierMult)
+end
+
+-- Classic Meta Essence reward (GDD section 5.8)
+function XpCurve.metaEssence(
+	kills: number,
+	elapsedSeconds: number,
+	stage: number,
+	bossesDefeated: number,
+	alphasDefeated: number,
+	victory: boolean,
+	tierIndex: number?
+): number
+	local tier = math.clamp(tierIndex or 1, 1, 3)
+	local tierMult = GameConstants.DIFFICULTY_TIERS[tier].scoreMult
+	local base = XpCurve.diminishingKills(kills)
+		+ math.min(elapsedSeconds, 1800) / 12
+		+ math.max(0, stage - 1) * 60
+		+ bossesDefeated * 60
+		+ alphasDefeated * 10
+		+ (if victory then 300 else 0)
+	return math.round(base * tierMult)
+end
+
+return table.freeze(XpCurve)
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="16">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="17">
+      <Properties>
+        <string name="Name">Server</string>
+        <token name="RunContext">0</token>
+        <string name="Source"><![CDATA[--!strict
+-- Server Bootstrap (Phase 1 Vertical Slice):
+-- 1) Initializes ReplicatedStorage.Remotes via Remotes.setup()
+-- 2) Builds deterministic HeightGrid + 3D Bosque Místico prototype arena
+-- 3) Validates 20 Hz ClientMotion packets via AntiCheatValidator and sends corrections on rejection
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameConstants = require(Shared:WaitForChild("GameConstants"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local PacketCodec = require(Shared:WaitForChild("PacketCodec"))
+local HeightGrid = require(Shared:WaitForChild("HeightGrid"))
+
+local AntiCheatValidator = require(script:WaitForChild("AntiCheatValidator"))
+local BosqueMisticoBuilder = require(script:WaitForChild("World"):WaitForChild("BosqueMisticoBuilder"))
+
+local MAP_SEED = 20261219
+
+-- 1. Setup all Remotes before clients connect
+Remotes.setup()
+local clientMotionRemote = Remotes.get("ClientMotion") :: UnreliableRemoteEvent
+local playerActionRemote = Remotes.get("PlayerAction") :: RemoteEvent
+
+-- 2. Build deterministic HeightGrid & 3D prototype map
+local grid = HeightGrid.buildBosqueMistico(MAP_SEED)
+BosqueMisticoBuilder.build(grid, MAP_SEED)
+
+-- 3. Authoritative movement anti-cheat validator
+local validator = AntiCheatValidator.new(GameConstants)
+local lastAcceptedPos: { [number]: { x: number, y: number, z: number } } = {}
+
+local function spawnPlayerAtSafeOrigin(player: Player)
+	local sx, sz = 0, 0
+	local sy = grid:surface(sx, sz)
+	validator:reset(player.UserId, sx, sy, sz, os.clock())
+	lastAcceptedPos[player.UserId] = { x = sx, y = sy, z = sz }
+end
+
+Players.PlayerAdded:Connect(function(player: Player)
+	spawnPlayerAtSafeOrigin(player)
+	-- Keep default avatar anchored out of the way while custom 2.5D movement controller drives hero proxy
+	player.CharacterAdded:Connect(function(character: Model)
+		local hrp = character:WaitForChild("HumanoidRootPart", 5)
+		if hrp and hrp:IsA("BasePart") then
+			hrp.Anchored = true
+			hrp.CFrame = CFrame.new(0, -500, 0)
+		end
+	end)
+end)
+
+for _, player in Players:GetPlayers() do
+	spawnPlayerAtSafeOrigin(player)
+end
+
+Players.PlayerRemoving:Connect(function(player: Player)
+	validator:remove(player.UserId)
+	lastAcceptedPos[player.UserId] = nil
+end)
+
+-- 4. Validate 20 Hz ClientMotion binary packets
+clientMotionRemote.OnServerEvent:Connect(function(player: Player, payload: unknown)
+	if typeof(payload) ~= "buffer" then
+		return
+	end
+	local motion, decodeErr = PacketCodec.decodeMotion(payload)
+	if not motion then
+		warn(string.format("[Server] ClientMotion inválido de %s: %s", player.Name, tostring(decodeErr)))
+		return
+	end
+
+	local now = os.clock()
+	local accepted, corrected, reason = validator:onMotion(player.UserId, motion, now)
+	if accepted then
+		lastAcceptedPos[player.UserId] = { x = motion.x, y = motion.y, z = motion.z }
+	elseif corrected ~= nil then
+		-- Authoritative correction back to client using same 20-byte PacketCodec format
+		local fixBuf = PacketCodec.encodeMotion({
+			seq = motion.seq,
+			x = corrected.x,
+			y = corrected.y,
+			z = corrected.z,
+			t = now,
+			flags = 0,
+		})
+		clientMotionRemote:FireClient(player, fixBuf)
+		if validator:strikes(player.UserId) % 10 == 1 then
+			warn(
+				string.format(
+					"[AntiCheat] Corrección a %s (%s) — strikes=%d",
+					player.Name,
+					tostring(reason),
+					validator:strikes(player.UserId)
+				)
+			)
+		end
+	end
+end)
+
+-- 5. Handle reliable player actions (Phase 1: Rescue, Dash, DiveSlam validation hooks)
+playerActionRemote.OnServerEvent:Connect(function(player: Player, payload: unknown)
+	if type(payload) ~= "table" then
+		return
+	end
+	local action = (payload :: { [string]: unknown }).action
+	if action == "Rescue" then
+		local cur = lastAcceptedPos[player.UserId] or { x = 0, y = 0, z = 0 }
+		local fx, fz = grid:freeSpot(cur.x, cur.z, GameConstants.PLAYER_RADIUS_STUDS)
+		local fy = grid:surface(fx, fz) + 0.35
+		local now = os.clock()
+		validator:reset(player.UserId, fx, fy, fz, now)
+		lastAcceptedPos[player.UserId] = { x = fx, y = fy, z = fz }
+		clientMotionRemote:FireClient(
+			player,
+			PacketCodec.encodeMotion({
+				seq = 0,
+				x = fx,
+				y = fy,
+				z = fz,
+				t = now,
+				flags = 0,
+			})
+		)
+	end
+end)
+
+print("[Server] Fase 1 iniciada: Bosque Místico + Remotes + AntiCheatValidator activos.")
+]]></string>
+      </Properties>
+      <Item class="ModuleScript" referent="18">
+        <Properties>
+          <string name="Name">AntiCheatValidator</string>
+          <string name="Source"><![CDATA[--!strict
+--[[
+	AntiCheatValidator (servidor): valida las muestras ClientMotion (20 Hz) contra los límites de GameConstants.
+	Módulo puro (sin servicios de Roblox) para poder testearlo en Lune.
+
+	Uso:
+	  local v = AntiCheatValidator.new(GameConstants, { speedMultMax = 1.6 })
+	  v:reset(userId, x, y, z, serverNow)          -- al spawnear o tras un teletransporte del servidor
+	  local ok, corrected, reason = v:onMotion(userId, m, serverNow)
+	  v:strikes(userId); v:remove(userId)           -- al salir el jugador
+
+	Reglas (en orden de evaluación):
+	  1. seq (u16 con envoltorio 65535 -> 0): duplicados y fuera de orden se descartan
+	     SIN corrección ni strike, porque UnreliableRemoteEvent reordena con normalidad.
+	  2. Posición no finita (NaN/inf) o seq fuera de rango: rechazo (NaN da strike).
+	  3. dt = tiempo de SERVIDOR entre la última muestra aceptada y ésta, acotado a [0.02, 0.5] s.
+	     Ventana = (dt + LATENCY_SLACK) * TOLERANCE, con LATENCY_SLACK = 0.15 s y TOLERANCE = 1.25.
+	  4. Horizontal: distancia <= velocidad * ventana.
+	     velocidad = PLAYER_BASE_SPEED_STUDS * speedMultMax (por defecto 1.6, el peor caso de buffs),
+	     y * DASH_SPEED_MULT_ICE si el flag Dashing está activo en la muestra o en la anterior.
+	  5. Vertical hacia arriba: subida <= maxRise * ventana + 1 stud.
+	     maxRise = max(WALL_CLIMB_SPEED_STUDS, sqrt(2 * GRAVITY_STUDS * H)),
+	     H = 2 * BOSS_JUMP_CLEAR_HEIGHT_STUDS (salto + salto extra; GameConstants no tiene constante de salto).
+	     Si el resultado es mayor que el real, la regla es más laxa: es intencionado.
+	  6. Vertical hacia abajo: caída <= |DIVE_FALL_SPEED_STUDS| * ventana + 1 stud.
+	  7. Teletransporte: distancia horizontal o vertical > 3 veces lo permitido -> rechazo con reason "teleport".
+	  8. Dash: un inicio del flag (0 -> 1) solo vale si han pasado DASH_COOLDOWN desde el inicio
+	     anterior, menos LATENCY_SLACK de margen.
+
+	Un rechazo físico (3-8, o 1 NaN) devuelve la última posición aceptada como corrección y suma un strike.
+	Solo cuenta strikes; el kick se decide fuera de este módulo.
+]]
+
+-- En Roblox, Shared vive en ReplicatedStorage (no es carpeta hermana de Server), así que la ruta
+-- relativa solo sirve en Lune, donde `game` no existe.
+local PacketCodec = if game ~= nil
+	then require((game:GetService("ReplicatedStorage") :: any).Shared.PacketCodec)
+	else require("../shared/PacketCodec")
+
+export type Constants = {
+	PLAYER_BASE_SPEED_STUDS: number,
+	GRAVITY_STUDS: number,
+	WALL_CLIMB_SPEED_STUDS: number,
+	BOSS_JUMP_CLEAR_HEIGHT_STUDS: number,
+	DIVE_FALL_SPEED_STUDS: number,
+	DASH_COOLDOWN: number,
+	DASH_SPEED_MULT_ICE: number,
+}
+
+export type Options = {
+	speedMultMax: number?,
+}
+
+type Vec3 = { x: number, y: number, z: number }
+
+export type Validator = {
+	reset: (self: Validator, userId: number, x: number, y: number, z: number, serverNow: number?) -> (),
+	onMotion: (self: Validator, userId: number, m: PacketCodec.Motion, serverNow: number) -> (boolean, Vec3?, string?),
+	strikes: (self: Validator, userId: number) -> number,
+	remove: (self: Validator, userId: number) -> (),
+}
+
+type UserState = {
+	seq: number?, -- último seq aceptado o procesado en orden; nil tras reset
+	t: number?, -- tiempo de servidor de la última muestra aceptada; nil tras reset sin serverNow
+	x: number,
+	y: number,
+	z: number,
+	dashing: boolean,
+	dashStart: number, -- tiempo de servidor del último inicio de Dash aceptado
+	strikes: number,
+}
+
+local AntiCheatValidator = {}
+
+local TOLERANCE = 1.25
+local LATENCY_SLACK = 0.15
+local DT_MIN = 0.02
+local DT_MAX = 0.5
+local TELEPORT_FACTOR = 3
+local VERT_SLACK = 1.0 -- studs: escalones, snaps al suelo y redondeos
+local SEQ_MODULUS = 65536
+local SEQ_HALF = 32768
+local DEFAULT_SPEED_MULT_MAX = 1.6
+local JUMP_COUNT_FACTOR = 2 -- salto + salto extra
+
+local MotionFlags = PacketCodec.MotionFlags
+
+local function isFinite(v: number): boolean
+	return v == v and v ~= math.huge and v ~= -math.huge
+end
+
+local function hasFlag(flags: number, bit: number): boolean
+	return bit32.band(flags, bit) ~= 0
+end
+
+-- Crea un validador independiente. Los límites se derivan una vez de `constants`.
+function AntiCheatValidator.new(constants: Constants, options: Options?): Validator
+	local speedMultMax = math.max(1, (options and options.speedMultMax) or DEFAULT_SPEED_MULT_MAX)
+	local baseSpeed = constants.PLAYER_BASE_SPEED_STUDS * speedMultMax
+	local dashSpeed = baseSpeed * constants.DASH_SPEED_MULT_ICE
+	local jumpSpeed = math.sqrt(2 * constants.GRAVITY_STUDS * constants.BOSS_JUMP_CLEAR_HEIGHT_STUDS * JUMP_COUNT_FACTOR)
+	local maxRise = math.max(jumpSpeed, constants.WALL_CLIMB_SPEED_STUDS)
+	local maxFall = math.abs(constants.DIVE_FALL_SPEED_STUDS)
+	local dashCooldown = constants.DASH_COOLDOWN
+
+	local users: { [number]: UserState } = {}
+	local self = {} :: Validator
+
+	-- Registra un rechazo físico: suma strike, avanza seq y devuelve la última posición aceptada.
+	local function rejectPhysics(s: UserState, seq: number, reason: string): (boolean, Vec3?, string?)
+		s.strikes += 1
+		s.seq = seq
+		return false, { x = s.x, y = s.y, z = s.z }, reason
+	end
+
+	self.reset = function(_self: Validator, userId: number, x: number, y: number, z: number, serverNow: number?)
+		local s = users[userId]
+		if not s then
+			s = { seq = nil, t = nil, x = x, y = y, z = z, dashing = false, dashStart = -math.huge, strikes = 0 }
+			users[userId] = s
+		end
+		s.seq = nil
+		s.t = serverNow
+		s.x = x
+		s.y = y
+		s.z = z
+		s.dashing = false
+		s.dashStart = -math.huge
+	end
+
+	self.onMotion = function(_self: Validator, userId: number, m: PacketCodec.Motion, serverNow: number): (boolean, Vec3?, string?)
+		local s = users[userId]
+		if not s then
+			-- Sin reset previo no hay referencia: la primera muestra válida fija la posición.
+			if not (isFinite(m.x) and isFinite(m.y) and isFinite(m.z)) then
+				return false, nil, "non_finite"
+			end
+			users[userId] = {
+				seq = m.seq, t = serverNow, x = m.x, y = m.y, z = m.z,
+				dashing = hasFlag(m.flags, MotionFlags.Dashing), dashStart = -math.huge, strikes = 0,
+			}
+			return true, nil, nil
+		end
+
+		if m.seq % 1 ~= 0 or m.seq < 0 or m.seq >= SEQ_MODULUS then
+			return false, nil, "bad_seq"
+		end
+		if s.seq ~= nil then
+			local diff = (m.seq - s.seq) % SEQ_MODULUS
+			if diff == 0 then
+				return false, nil, "duplicate"
+			end
+			if diff >= SEQ_HALF then
+				return false, nil, "out_of_order"
+			end
+		end
+
+		if not (isFinite(m.x) and isFinite(m.y) and isFinite(m.z)) then
+			return rejectPhysics(s, m.seq, "non_finite")
+		end
+
+		local dt = if s.t == nil then DT_MAX else math.clamp(serverNow - s.t, DT_MIN, DT_MAX)
+		local window = (dt + LATENCY_SLACK) * TOLERANCE
+
+		local dashing = hasFlag(m.flags, MotionFlags.Dashing)
+		local dashStarts = dashing and not s.dashing
+		if dashStarts and serverNow - s.dashStart < dashCooldown - LATENCY_SLACK then
+			return rejectPhysics(s, m.seq, "dash_cooldown")
+		end
+
+		local dx = m.x - s.x
+		local dy = m.y - s.y
+		local dz = m.z - s.z
+		local horiz = math.sqrt(dx * dx + dz * dz)
+		local allowedH = (if dashing or s.dashing then dashSpeed else baseSpeed) * window
+		local vertLimit = if dy >= 0 then maxRise * window + VERT_SLACK else maxFall * window + VERT_SLACK
+		local absDy = math.abs(dy)
+
+		if horiz > allowedH * TELEPORT_FACTOR or absDy > vertLimit * TELEPORT_FACTOR then
+			return rejectPhysics(s, m.seq, "teleport")
+		end
+		if horiz > allowedH then
+			return rejectPhysics(s, m.seq, "speed")
+		end
+		if absDy > vertLimit then
+			return rejectPhysics(s, m.seq, if dy >= 0 then "vertical_rise" else "vertical_fall")
+		end
+
+		s.seq = m.seq
+		s.t = serverNow
+		s.x = m.x
+		s.y = m.y
+		s.z = m.z
+		s.dashing = dashing
+		if dashStarts then
+			s.dashStart = serverNow
+		end
+		return true, nil, nil
+	end
+
+	self.strikes = function(_self: Validator, userId: number): number
+		local s = users[userId]
+		return if s then s.strikes else 0
+	end
+
+	self.remove = function(_self: Validator, userId: number)
+		users[userId] = nil
+	end
+
+	return self
+end
+
+return AntiCheatValidator
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="19">
+        <Properties>
+          <string name="Name">PolicyGuard</string>
+          <string name="Source"><![CDATA[--!strict
+-- Implementa la decisión D3 (política de azar pagado de Roblox, ver doc 04 filas 1–4).
+-- Núcleo puro: computeAccess y oddsWithLuck no usan servicios, así se prueban en Lune.
+-- Solo getForPlayer toca PolicyService, dentro de la función.
+
+export type Access = {
+	canUseLuckPass: boolean,
+	canBuyPaidRandom: boolean,
+	showOdds: boolean, -- siempre true: las probabilidades se muestran a todos
+	offerDirectPityPurchase: boolean,
+	canTradePaidItems: boolean,
+}
+
+local PolicyGuard = {}
+
+local MAX_ATTEMPTS = 3
+local RETRY_DELAY = 0.5
+
+-- Caché por UserId. Solo guarda resultados obtenidos con éxito de PolicyService.
+local cache: { [number]: Access } = {}
+
+-- Acceso restringido: es también el resultado ante fallo de la API (conservador).
+local RESTRICTED: Access = table.freeze({
+	canUseLuckPass = false,
+	canBuyPaidRandom = false,
+	showOdds = true,
+	offerDirectPityPurchase = true,
+	canTradePaidItems = false,
+})
+
+-- Acceso sin restricciones de azar pagado.
+local UNRESTRICTED: Access = table.freeze({
+	canUseLuckPass = true,
+	canBuyPaidRandom = true,
+	showOdds = true,
+	offerDirectPityPurchase = false,
+	canTradePaidItems = true,
+})
+
+-- Calcula qué puede hacer el jugador a partir de la respuesta de PolicyService.
+-- policyInfo nil (fallo de API) se trata como restringido.
+-- Con restricción, el intercambio de objetos pagados también se bloquea (decisión conservadora).
+function PolicyGuard.computeAccess(policyInfo: { [string]: any }?): Access
+	if policyInfo == nil then
+		return RESTRICTED
+	end
+
+	local restricted = policyInfo.ArePaidRandomItemsRestricted
+	if restricted ~= false then
+		-- Cualquier valor distinto de false (incluido nil) se trata como restringido.
+		return RESTRICTED
+	end
+
+	if policyInfo.IsPaidItemTradingAllowed ~= true then
+		return table.freeze({
+			canUseLuckPass = true,
+			canBuyPaidRandom = true,
+			showOdds = true,
+			offerDirectPityPurchase = false,
+			canTradePaidItems = false,
+		})
+	end
+
+	return UNRESTRICTED
+end
+
+-- Consulta PolicyService con reintentos y caché por UserId.
+-- Si todos los intentos fallan devuelve RESTRICTED sin cachearlo, para reintentar en la siguiente llamada.
+function PolicyGuard.getForPlayer(player: Player): Access
+	local userId = player.UserId
+	local cached = cache[userId]
+	if cached ~= nil then
+		return cached
+	end
+
+	local policyService = game:GetService("PolicyService")
+
+	for attempt = 1, MAX_ATTEMPTS do
+		local ok, result = pcall(function()
+			return policyService:GetPolicyInfoForPlayerAsync(player)
+		end)
+		if ok then
+			local access = PolicyGuard.computeAccess(result :: { [string]: any })
+			cache[userId] = access
+			return access
+		end
+		if attempt < MAX_ATTEMPTS then
+			task.wait(RETRY_DELAY * attempt)
+		end
+	end
+
+	warn("[PolicyGuard] PolicyService no respondió para UserId " .. tostring(userId) .. "; se usa acceso restringido")
+	return RESTRICTED
+end
+
+-- Elimina la entrada de caché del jugador (llamar en PlayerRemoving).
+function PolicyGuard.clear(player: Player)
+	cache[player.UserId] = nil
+end
+
+-- Probabilidades en % con el multiplicador de Suerte aplicado a los niveles indicados.
+-- Multiplica el peso de cada nivel potenciado y renormaliza para que la suma sea 100.
+-- Los residuos de coma flotante se absorben en el nivel de mayor probabilidad.
+function PolicyGuard.oddsWithLuck(baseOdds: { [string]: number }, luckMult: number, boostedTiers: { string }): { [string]: number }
+	assert(luckMult > 0, "luckMult debe ser > 0")
+
+	local boosted: { [string]: boolean } = {}
+	for _, tier in boostedTiers do
+		boosted[tier] = true
+	end
+
+	local weights: { [string]: number } = {}
+	local total = 0
+	for tier, weight in baseOdds do
+		assert(weight >= 0, "Peso negativo en el nivel " .. tier)
+		local w = weight
+		if boosted[tier] then
+			w *= luckMult
+		end
+		weights[tier] = w
+		total += w
+	end
+	assert(total > 0, "La suma de pesos debe ser > 0")
+
+	local result: { [string]: number } = {}
+	local sum = 0
+	local topTier: string? = nil
+	local topValue = -1
+	for tier, w in weights do
+		local pct = w / total * 100
+		result[tier] = pct
+		sum += pct
+		if pct > topValue then
+			topValue = pct
+			topTier = tier
+		end
+	end
+
+	if topTier ~= nil then
+		result[topTier] += 100 - sum
+	end
+
+	return result
+end
+
+return PolicyGuard
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="Folder" referent="20">
+        <Properties>
+          <string name="Name">World</string>
+        </Properties>
+        <Item class="ModuleScript" referent="21">
+          <Properties>
+            <string name="Name">BosqueMisticoBuilder</string>
+            <string name="Source"><![CDATA[--!strict
+-- BosqueMisticoBuilder (Server): constructs the playable 3D prototype arena for MVP Map #1
+-- ("Aldea / Bosque Místico de Entrenamiento") matching HeightGrid 1:1.
+
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local HeightGrid = require(Shared:WaitForChild("HeightGrid"))
+local DeterministicRng = require(Shared:WaitForChild("DeterministicRng"))
+
+type Grid = HeightGrid.Grid
+
+local BosqueMisticoBuilder = {}
+
+local FOLDER_NAME = "BosqueMistico"
+local TERRAIN_STEP = 16 -- visual tile size (2x HeightGrid cellStuds) for crisp low-poly look & low part count
+
+local COLOR_GRASS = Color3.fromRGB(76, 166, 72)
+local COLOR_GRASS_DARK = Color3.fromRGB(60, 140, 62)
+local COLOR_PATH = Color3.fromRGB(178, 144, 102)
+local COLOR_STONE = Color3.fromRGB(132, 138, 148)
+local COLOR_CLIFF = Color3.fromRGB(108, 96, 86)
+local COLOR_WATER = Color3.fromRGB(63, 184, 175) -- turquesa Z2 de la guía de estilo (#3FB8AF)
+local COLOR_TRUNK = Color3.fromRGB(110, 74, 46)
+local COLOR_CANOPY = Color3.fromRGB(48, 138, 68)
+
+local function makePart(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	material: Enum.Material,
+	canCollide: boolean
+): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material
+	p.CanCollide = canCollide
+	p.CanTouch = false
+	p.Parent = parent
+	return p
+end
+
+local function configureLighting()
+	Lighting.ClockTime = 10.5
+	Lighting.Brightness = 2.0
+	Lighting.Ambient = Color3.fromRGB(115, 130, 120)
+	Lighting.OutdoorAmbient = Color3.fromRGB(128, 142, 132)
+	Lighting.FogStart = 140
+	Lighting.FogEnd = 560
+	Lighting.FogColor = Color3.fromRGB(191, 224, 255)
+end
+
+local function pickTileColor(x: number, z: number, h: number, waterLevel: number): (Color3, Enum.Material)
+	if h < waterLevel + 0.6 then
+		return COLOR_PATH, Enum.Material.Sand
+	end
+	if h > 14 then
+		return COLOR_CLIFF, Enum.Material.Slate
+	end
+	if h > 7.5 then
+		return COLOR_STONE, Enum.Material.SmoothPlastic
+	end
+	local roadDist = math.min(math.abs(x + math.sin(z * 0.01) * 18), math.abs(z + math.cos(x * 0.01) * 18))
+	if roadDist < 12 then
+		return COLOR_PATH, Enum.Material.SmoothPlastic
+	end
+	if ((math.floor(x / TERRAIN_STEP) + math.floor(z / TERRAIN_STEP)) % 2) == 0 then
+		return COLOR_GRASS, Enum.Material.SmoothPlastic
+	end
+	return COLOR_GRASS_DARK, Enum.Material.SmoothPlastic
+end
+
+function BosqueMisticoBuilder.build(grid: Grid, seed: number?): Folder
+	local existing = Workspace:FindFirstChild(FOLDER_NAME)
+	if existing then
+		existing:Destroy()
+	end
+
+	configureLighting()
+
+	local root = Instance.new("Folder")
+	root.Name = FOLDER_NAME
+
+	local terrainFolder = Instance.new("Folder")
+	terrainFolder.Name = "TerrainTiles"
+	terrainFolder.Parent = root
+
+	local obstaclesFolder = Instance.new("Folder")
+	obstaclesFolder.Name = "Obstacles"
+	obstaclesFolder.Parent = root
+
+	local propsFolder = Instance.new("Folder")
+	propsFolder.Name = "DecorativeProps"
+	propsFolder.Parent = root
+
+	-- 1. Build stepped low-poly heightmap tiles aligned 1:1 with HeightGrid
+	local half = grid.halfSize
+	local tileThickness = 14
+	for z = -half + TERRAIN_STEP * 0.5, half - TERRAIN_STEP * 0.5, TERRAIN_STEP do
+		for x = -half + TERRAIN_STEP * 0.5, half - TERRAIN_STEP * 0.5, TERRAIN_STEP do
+			local h = grid:heightAt(x, z)
+			local col, mat = pickTileColor(x, z, h, grid.waterLevel)
+			makePart(
+				terrainFolder,
+				"Tile",
+				Vector3.new(TERRAIN_STEP, tileThickness, TERRAIN_STEP),
+				CFrame.new(x, h - tileThickness * 0.5, z),
+				col,
+				mat,
+				true
+			)
+		end
+	end
+
+	-- 2. Agua del valle con Terrain nativo (olas, reflejos y transparencia animados por el motor).
+	-- Antes era una Part plana semitransparente: se veían las baldosas escalonadas debajo y no tenía animación.
+	-- Solo se rellena donde el suelo queda bajo el nivel del agua, baldosa por baldosa (guía de estilo, Z2: Terrain `Water`).
+	if grid.hasWater then
+		local terrain = Workspace.Terrain
+		terrain:Clear()
+		terrain.WaterColor = COLOR_WATER
+		terrain.WaterTransparency = 0.55
+		terrain.WaterReflectance = 0.25
+		terrain.WaterWaveSize = 0.12
+		terrain.WaterWaveSpeed = 8
+		local waterTop = grid.waterLevel
+		for z = -half + TERRAIN_STEP * 0.5, half - TERRAIN_STEP * 0.5, TERRAIN_STEP do
+			for x = -half + TERRAIN_STEP * 0.5, half - TERRAIN_STEP * 0.5, TERRAIN_STEP do
+				local h = grid:heightAt(x, z)
+				if h < waterTop then
+					-- El fondo baja 4 studs dentro de la baldosa (opaca) para que el vóxel de agua nunca quede demasiado fino.
+					local bottom = h - 4
+					local depth = waterTop - bottom
+					terrain:FillBlock(
+						CFrame.new(x, bottom + depth * 0.5, z),
+						Vector3.new(TERRAIN_STEP, depth, TERRAIN_STEP),
+						Enum.Material.Water
+					)
+				end
+			end
+		end
+	end
+
+	-- 3. Central Training Circle Marker (Spawn Sanctuary Pad)
+	local spawnH = grid:heightAt(0, 0)
+	local ring = makePart(
+		root,
+		"TrainingCircle",
+		Vector3.new(1, 36, 36),
+		CFrame.new(0, spawnH + 0.05, 0) * CFrame.Angles(0, 0, math.pi * 0.5),
+		Color3.fromRGB(228, 212, 178),
+		Enum.Material.SmoothPlastic,
+		false
+	)
+	ring.Shape = Enum.PartType.Cylinder
+
+	-- 4. Materialize every SolidBox registered in HeightGrid as physical stone pillars / boulders
+	for i, box in grid.solidBoxes do
+		local cx = (box.x0 + box.x1) * 0.5
+		local cz = (box.z0 + box.z1) * 0.5
+		local sx = math.max(2, box.x1 - box.x0)
+		local sz = math.max(2, box.z1 - box.z0)
+		local sy = if sx < 8 then 18 else 11
+		local baseH = grid:heightAt(cx, cz)
+		makePart(
+			obstaclesFolder,
+			"Solid_" .. tostring(i),
+			Vector3.new(sx, sy, sz),
+			CFrame.new(cx, baseH + sy * 0.5 - 1, cz),
+			if sx < 8 then Color3.fromRGB(168, 166, 176) else COLOR_CLIFF,
+			Enum.Material.SmoothPlastic,
+			true
+		)
+	end
+
+	-- 5. Scatter lightweight non-colliding prototype trees outside the clearing (replaced by 2.5D props in Phase 2)
+	local rng = DeterministicRng.new((seed or 20261219) + 999)
+	for i = 1, 65 do
+		local tx = rng:range(-grid.walkLim + 20, grid.walkLim - 20)
+		local tz = rng:range(-grid.walkLim + 20, grid.walkLim - 20)
+		if math.sqrt(tx * tx + tz * tz) > 95 and not grid:inWater(tx, tz) and not grid:inSolid(tx, tz) then
+			local th = grid:heightAt(tx, tz)
+			makePart(propsFolder, "Trunk_" .. i, Vector3.new(2.2, 8, 2.2), CFrame.new(tx, th + 4, tz), COLOR_TRUNK, Enum.Material.SmoothPlastic, false)
+			makePart(propsFolder, "Crown_" .. i, Vector3.new(9, 7, 9), CFrame.new(tx, th + 10, tz), COLOR_CANOPY, Enum.Material.SmoothPlastic, false)
+		end
+	end
+
+	root.Parent = Workspace
+	return root
+end
+
+return BosqueMisticoBuilder
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterGui" referent="22">
+    <Properties>
+      <string name="Name">StarterGui</string>
+    </Properties>
+    <Item class="Folder" referent="23">
+      <Properties>
+        <string name="Name">GameUI</string>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="24">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="25">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="26">
+        <Properties>
+          <string name="Name">Client</string>
+          <string name="Source"><![CDATA[--!strict
+-- Client Bootstrap (Phase 1 Vertical Slice):
+-- Connects HeightGrid (matching server seed), InputManager (PC + Mobile), CameraController (orbital 3D),
+-- MovementController (Dash + Dive-Slam + 20 Hz ClientMotion + server correction listener).
+
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameConstants = require(Shared:WaitForChild("GameConstants"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local PacketCodec = require(Shared:WaitForChild("PacketCodec"))
+local HeightGrid = require(Shared:WaitForChild("HeightGrid"))
+
+local InputManager = require(script:WaitForChild("Input"):WaitForChild("InputManager"))
+local CameraController = require(script:WaitForChild("CameraController"))
+local MovementController = require(script:WaitForChild("MovementController"))
+
+local MAP_SEED = 20261219
+
+-- Disable Roblox default touch thumbstick when using our custom anime mobile HUD
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+end)
+
+local clientMotionRemote = Remotes.get("ClientMotion") :: UnreliableRemoteEvent
+local playerActionRemote = Remotes.get("PlayerAction") :: RemoteEvent
+
+-- Deterministic heightgrid matching server 1:1
+local grid = HeightGrid.buildBosqueMistico(MAP_SEED)
+local input = InputManager.new()
+local camera = CameraController.new()
+
+-- Quick expanding ground ring feedback when executing a Dive-Slam
+local function spawnSlamRing(x: number, y: number, z: number, dropStuds: number)
+	local s = math.clamp(dropStuds / GameConstants.DIVE_MAX_DROP_STUDS, 0, 1)
+	local targetDiameter = (3.2 + 3.3 * s) * GameConstants.STUDS_PER_METER * 2
+
+	local ring = Instance.new("Part")
+	ring.Name = "DiveSlamRing"
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanTouch = false
+	ring.CanQuery = false
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Material = Enum.Material.Neon
+	ring.Color = Color3.fromRGB(115, 228, 255)
+	ring.Size = Vector3.new(0.25, 4, 4)
+	ring.CFrame = CFrame.new(x, y + 0.2, z) * CFrame.Angles(0, 0, math.pi * 0.5)
+	ring.Parent = Workspace
+
+	local elapsed = 0
+	local dur = 0.35
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function(dt: number)
+		elapsed += dt
+		local t = math.clamp(elapsed / dur, 0, 1)
+		local d = 4 + (targetDiameter - 4) * (1 - (1 - t) * (1 - t))
+		ring.Size = Vector3.new(0.25, d, d)
+		ring.Transparency = 0.2 + 0.8 * t
+		if t >= 1 then
+			conn:Disconnect()
+			ring:Destroy()
+		end
+	end)
+end
+
+local movement = MovementController.new({
+	grid = grid,
+	input = input,
+	camera = camera,
+	motionRemote = clientMotionRemote,
+	playerActionRemote = playerActionRemote,
+	moveSpeedStat = 1.0,
+	extraJumps = 1,
+	canGlide = true,
+	canWallClimb = true,
+	onSlam = spawnSlamRing,
+})
+
+-- Authoritative position corrections from server AntiCheatValidator
+clientMotionRemote.OnClientEvent:Connect(function(payload: unknown)
+	if typeof(payload) ~= "buffer" then
+		return
+	end
+	local fix = PacketCodec.decodeMotion(payload)
+	if fix then
+		movement:applyCorrection(fix.x, fix.y, fix.z)
+	end
+end)
+
+-- Main client RenderStepped loop (clamped dt matching GDD)
+RunService.RenderStepped:Connect(function(rawDt: number)
+	local dt = math.min(GameConstants.MAX_APP_DT, rawDt)
+	local lookDX, lookDY = input:consumeLookDelta()
+	local zoomDelta = input:consumeZoomDelta()
+
+	movement:update(dt)
+	camera:update(dt, movement.pos, lookDX, lookDY, zoomDelta)
+	input:endFrame()
+end)
+
+print("[Client] Fase 1 iniciada: CameraController + MovementController + InputManager (PC/Móvil) activos.")
+]]></string>
+        </Properties>
+        <Item class="Folder" referent="27">
+          <Properties>
+            <string name="Name">Bench</string>
+          </Properties>
+          <Item class="ModuleScript" referent="28">
+            <Properties>
+              <string name="Name">SpriteBenchmark</string>
+              <string name="Source"><![CDATA[--!strict
+--[[
+Benchmark de sprites 2.5D: Quad (Texture con offset) frente a Billboard (BillboardGui + ImageRectOffset).
+
+COMO EJECUTARLO
+- Es codigo de cliente (RunService.RenderStepped y la camara). La barra de comandos de Studio en modo
+  Play ejecuta en el servidor, asi que no sirve directamente. Crea un LocalScript temporal en
+  StarterPlayer > StarterPlayerScripts con (ajusta la ruta si cambia la estructura):
+      local SpriteBenchmark = require(script.Parent.Client.Bench.SpriteBenchmark)
+      SpriteBenchmark.runBoth({})
+  Pulsa Play, deja el personaje quieto (el campo de sprites se genera alrededor de la posicion inicial)
+  y espera unos 50 s. Borra el LocalScript al terminar.
+- Para un solo backend: SpriteBenchmark.run({backend = "Quad"}) o "Billboard".
+- MicroProfiler: Ctrl+F6 durante la prueba. Busca BulkMoveTo, BillboardGui y el render del frame.
+
+EN MOVIL (lo que cuenta de verdad)
+- El emulador de dispositivos de Studio no es hardware real: los FPS que da no son fiables.
+- Mide en un Android de gama baja real: publica un place privado (solo tu cuenta puede entrar),
+  abrelo en la app de Roblox del movil y ejecuta runBoth con showOnScreen = true.
+  En movil no hay Output visible, por eso el resultado se pinta en pantalla.
+- Antes de medir, sustituye DEFAULT_ATLAS por tu hoja real (ver el comentario de abajo).
+]]
+
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local Stats = game:GetService("Stats")
+
+local ISpriteAdapter = require(script.Parent.Parent.Render.ISpriteAdapter)
+
+type Atlas = ISpriteAdapter.Atlas
+type Handle = ISpriteAdapter.Handle
+
+export type Backend = "Quad" | "Billboard"
+
+export type Options = {
+	backend: Backend,
+	count: number?,
+	seconds: number?,
+	atlas: Atlas?,
+	showOnScreen: boolean?,
+}
+
+export type CommonOptions = {
+	count: number?,
+	seconds: number?,
+	atlas: Atlas?,
+	showOnScreen: boolean?,
+}
+
+export type Result = {
+	backend: string,
+	count: number,
+	avgFps: number,
+	low1Fps: number,
+	memBeforeMb: number,
+	memAfterMb: number,
+	frames: number,
+}
+
+-- PLACEHOLDER: no es una hoja de sprites. Sustituir por una hoja real (cols x rows celdas
+-- cuadradas, p. ej. 4x1 para caminar), subida una sola vez a Roblox.
+-- pixelSize debe ser el tamano real en px de la imagen subida.
+local DEFAULT_ATLAS: Atlas = {
+	assetId = "rbxasset://textures/ui/GuiImagePlaceholder.png",
+	cols = 4,
+	rows = 1,
+	frameStuds = 3,
+	pixelSize = Vector2.new(256, 256),
+}
+
+local DEFAULT_COUNT = 250
+local DEFAULT_SECONDS = 20
+local WARMUP_SECONDS = 1
+local RUN_GAP_SECONDS = 2
+local WALK_FPS = 8
+local WALK_FRAMES = 4
+local RING_MIN = 15
+local RING_MAX = 80
+local GROUND_OFFSET_Y = -6 -- respecto a la camara, aproximado al suelo
+local TURN_INTERVAL = 2
+
+local SpriteBenchmark = {}
+
+-- Muestra el resultado en pantalla (para movil) durante 60 s.
+local function showOnScreen(text: string)
+	local player = Players.LocalPlayer
+	if player == nil then
+		return
+	end
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "SpriteBenchResult"
+	gui.ResetOnSpawn = false
+	gui.Parent = playerGui
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(0.9, 0.4)
+	label.Position = UDim2.fromScale(0.05, 0.05)
+	label.BackgroundTransparency = 0.3
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Text = text
+	label.Parent = gui
+
+	task.delay(60, function()
+		gui:Destroy()
+	end)
+end
+
+-- Ejecuta una prueba con un backend. Siempre usa la misma semilla, asi Quad y Billboard
+-- reciben el mismo patron de movimiento.
+function SpriteBenchmark.run(opts: Options): Result
+	local backend = opts.backend
+	local count = opts.count or DEFAULT_COUNT
+	local seconds = opts.seconds or DEFAULT_SECONDS
+	local atlas = opts.atlas or DEFAULT_ATLAS
+
+	local cam = workspace.CurrentCamera
+	if cam == nil then
+		error("SpriteBenchmark: no hay CurrentCamera (ejecutar en el cliente)")
+	end
+	local center = cam.CFrame.Position
+	local groundY = center.Y + GROUND_OFFSET_Y + atlas.frameStuds * 0.5
+
+	local folder = Instance.new("Folder")
+	folder.Name = "SpriteBench_" .. backend
+	folder.Parent = workspace
+
+	local memBefore = Stats:GetTotalMemoryUsageMb()
+	local adapter = ISpriteAdapter.create(backend, folder, count)
+
+	local rng = Random.new(42)
+	local handles: { Handle } = {}
+	local posX: { number } = {}
+	local posZ: { number } = {}
+	local velX: { number } = {}
+	local velZ: { number } = {}
+	local speed: { number } = {}
+	local phase: { number } = {}
+	local nextTurn: { number } = {}
+	local lastFrame: { number } = {}
+	local lastFlip: { boolean } = {}
+	local positions: { [Handle]: Vector3 } = {}
+
+	for i = 1, count do
+		local angle = rng:NextNumber() * math.pi * 2
+		local radius = RING_MIN + math.sqrt(rng:NextNumber()) * (RING_MAX - RING_MIN)
+		posX[i] = center.X + math.cos(angle) * radius
+		posZ[i] = center.Z + math.sin(angle) * radius
+		speed[i] = 2 + rng:NextNumber() * 4
+		local heading = rng:NextNumber() * math.pi * 2
+		velX[i] = math.cos(heading) * speed[i]
+		velZ[i] = math.sin(heading) * speed[i]
+		phase[i] = rng:NextNumber()
+		nextTurn[i] = rng:NextNumber() * TURN_INTERVAL
+		lastFrame[i] = -1
+		lastFlip[i] = false
+
+		local h = adapter:acquire("walker", atlas)
+		handles[i] = h
+		positions[h] = Vector3.new(posX[i], groundY, posZ[i])
+	end
+
+	local frameTimes: { number } = {}
+	local elapsed = 0
+	local done = false
+	local totalSeconds = WARMUP_SECONDS + seconds
+
+	local conn = RunService.RenderStepped:Connect(function(dt: number)
+		elapsed += dt
+
+		for i = 1, count do
+			local h = handles[i]
+			local x = posX[i] + velX[i] * dt
+			local z = posZ[i] + velZ[i] * dt
+			local dx = x - center.X
+			local dz = z - center.Z
+			local d2 = dx * dx + dz * dz
+
+			if d2 > RING_MAX * RING_MAX then
+				-- Fuera del campo: girar hacia el centro.
+				local len = math.sqrt(d2)
+				velX[i] = -dx / len * speed[i]
+				velZ[i] = -dz / len * speed[i]
+				nextTurn[i] = elapsed + TURN_INTERVAL
+			elseif elapsed >= nextTurn[i] then
+				local heading = rng:NextNumber() * math.pi * 2
+				velX[i] = math.cos(heading) * speed[i]
+				velZ[i] = math.sin(heading) * speed[i]
+				nextTurn[i] = elapsed + TURN_INTERVAL
+			end
+			posX[i] = x
+			posZ[i] = z
+			positions[h] = Vector3.new(x, groundY, z)
+
+			-- Caminar: 4 cuadros a 8 fps, con fase por sprite para no sincronizarlos.
+			local frame = math.floor((elapsed + phase[i]) * WALK_FPS) % WALK_FRAMES
+			local flip = velX[i] < 0
+			if frame ~= lastFrame[i] or flip ~= lastFlip[i] then
+				lastFrame[i] = frame
+				lastFlip[i] = flip
+				adapter:setFrame(h, frame, 0, flip)
+			end
+		end
+
+		adapter:commit(positions)
+
+		if elapsed > WARMUP_SECONDS then
+			table.insert(frameTimes, dt)
+		end
+		if elapsed >= totalSeconds then
+			done = true
+		end
+	end)
+
+	while not done do
+		RunService.RenderStepped:Wait()
+	end
+	conn:Disconnect()
+
+	local memAfter = Stats:GetTotalMemoryUsageMb()
+
+	-- Calculo: FPS medio = frames / tiempo total; 1% low = FPS del frame en el percentil 99 de tiempos.
+	local n = #frameTimes
+	local avgFps = 0
+	local low1Fps = 0
+	if n > 0 then
+		local sum = 0
+		for _, d in frameTimes do
+			sum += d
+		end
+		if sum > 0 then
+			avgFps = n / sum
+		end
+		table.sort(frameTimes)
+		local idx = math.clamp(math.ceil(n * 0.99), 1, n)
+		local p99 = frameTimes[idx]
+		if p99 > 0 then
+			low1Fps = 1 / p99
+		end
+	end
+
+	adapter:destroy()
+	folder:Destroy()
+
+	local result: Result = {
+		backend = backend,
+		count = count,
+		avgFps = avgFps,
+		low1Fps = low1Fps,
+		memBeforeMb = memBefore,
+		memAfterMb = memAfter,
+		frames = n,
+	}
+
+	local line = string.format(
+		"[SpriteBench] %s x%d | avg %.1f FPS | 1%% low %.1f FPS | mem %.1f -> %.1f MB | frames %d",
+		backend,
+		count,
+		avgFps,
+		low1Fps,
+		memBefore,
+		memAfter,
+		n
+	)
+	print(line)
+	if opts.showOnScreen then
+		showOnScreen(line)
+	end
+
+	return result
+end
+
+-- Ejecuta Quad y luego Billboard con los mismos parametros e imprime una tabla comparativa.
+function SpriteBenchmark.runBoth(opts: CommonOptions?): { Result }
+	local o: CommonOptions = opts or {}
+
+	local quad = SpriteBenchmark.run({
+		backend = "Quad",
+		count = o.count,
+		seconds = o.seconds,
+		atlas = o.atlas,
+		showOnScreen = false,
+	})
+
+	-- Pausa para que la memoria de la prueba anterior se libere antes de medir la siguiente.
+	task.wait(RUN_GAP_SECONDS)
+
+	local billboard = SpriteBenchmark.run({
+		backend = "Billboard",
+		count = o.count,
+		seconds = o.seconds,
+		atlas = o.atlas,
+		showOnScreen = false,
+	})
+
+	local header = string.format(
+		"%-10s | %-6s | %-8s | %-9s | %-22s",
+		"Backend",
+		"Count",
+		"Avg FPS",
+		"1% low",
+		"Mem MB (antes -> pico)"
+	)
+	local rows = {
+		string.format(
+			"%-10s | %-6d | %-8.1f | %-9.1f | %.1f -> %.1f",
+			quad.backend,
+			quad.count,
+			quad.avgFps,
+			quad.low1Fps,
+			quad.memBeforeMb,
+			quad.memAfterMb
+		),
+		string.format(
+			"%-10s | %-6d | %-8.1f | %-9.1f | %.1f -> %.1f",
+			billboard.backend,
+			billboard.count,
+			billboard.avgFps,
+			billboard.low1Fps,
+			billboard.memBeforeMb,
+			billboard.memAfterMb
+		),
+	}
+	local summary = header .. "\n" .. table.concat(rows, "\n")
+	print("[SpriteBench] Comparacion\n" .. summary)
+
+	if o.showOnScreen then
+		showOnScreen(summary)
+	end
+
+	return { quad, billboard }
+end
+
+return SpriteBenchmark
+]]></string>
+            </Properties>
+          </Item>
+        </Item>
+        <Item class="ModuleScript" referent="29">
+          <Properties>
+            <string name="Name">CameraController</string>
+            <string name="Source"><![CDATA[--!strict
+-- CameraController (Client): 3D orbital camera (FOV 70), trauma shake, and cinematic orbit mode.
+
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameConstants = require(Shared:WaitForChild("GameConstants"))
+
+export type CinematicSpec = {
+	targetPos: Vector3,
+	dist: number,
+	pitch: number,
+	orbitSpeed: number,
+}
+
+export type CameraCtrl = {
+	yaw: number,
+	pitch: number,
+	dist: number,
+	addTrauma: (self: CameraCtrl, amount: number) -> (),
+	setCinematic: (self: CameraCtrl, spec: CinematicSpec?) -> (),
+	getYaw: (self: CameraCtrl) -> number,
+	getAimDirection: (self: CameraCtrl) -> (number, number),
+	update: (self: CameraCtrl, dt: number, targetPos: Vector3, lookDX: number, lookDY: number, zoomDelta: number) -> (),
+}
+
+local CameraController = {}
+
+local MIN_PITCH = 0.14
+local MAX_PITCH = 1.18
+local MIN_DIST = 18
+local MAX_DIST = 52
+local TARGET_HEIGHT_OFFSET = 3.2
+local FOLLOW_SHARPNESS = 14
+local TRAUMA_DECAY = 2.4
+
+function CameraController.new(): CameraCtrl
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.FieldOfView = GameConstants.CAMERA_FOV
+	end
+
+	local self = {
+		yaw = 0,
+		pitch = GameConstants.CAMERA_PITCH_RAD,
+		dist = GameConstants.CAMERA_DIST_STUDS,
+	} :: any
+
+	local smoothTarget = Vector3.new(0, 4, 0)
+	local hasInitTarget = false
+	local trauma = 0
+	local shakeTime = 0
+	local cinematic: CinematicSpec? = nil
+	local cineBlend = 0
+
+	function self:addTrauma(amount: number)
+		trauma = math.clamp(trauma + amount, 0, 1)
+	end
+
+	function self:setCinematic(spec: CinematicSpec?)
+		cinematic = spec
+	end
+
+	function self:getYaw(): number
+		return self.yaw
+	end
+
+	-- Horizontal unit forward vector aligned with camera yaw (matches GDD: (-sin(yaw), -cos(yaw)))
+	function self:getAimDirection(): (number, number)
+		return -math.sin(self.yaw), -math.cos(self.yaw)
+	end
+
+	function self:update(dt: number, targetPos: Vector3, lookDX: number, lookDY: number, zoomDelta: number)
+		local cam = Workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		if cam.CameraType ~= Enum.CameraType.Scriptable then
+			cam.CameraType = Enum.CameraType.Scriptable
+		end
+		if cam.FieldOfView ~= GameConstants.CAMERA_FOV then
+			cam.FieldOfView = GameConstants.CAMERA_FOV
+		end
+
+		if cinematic then
+			cineBlend = math.min(1, cineBlend + dt * 4)
+			self.yaw += cinematic.orbitSpeed * dt
+		else
+			cineBlend = math.max(0, cineBlend - dt * 5)
+			self.yaw -= lookDX
+			self.pitch = math.clamp(self.pitch + lookDY, MIN_PITCH, MAX_PITCH)
+			self.dist = math.clamp(self.dist + zoomDelta, MIN_DIST, MAX_DIST)
+		end
+
+		local desiredTarget = targetPos + Vector3.new(0, TARGET_HEIGHT_OFFSET, 0)
+		if not hasInitTarget then
+			smoothTarget = desiredTarget
+			hasInitTarget = true
+		else
+			local alpha = 1 - math.exp(-FOLLOW_SHARPNESS * dt)
+			smoothTarget = smoothTarget:Lerp(desiredTarget, alpha)
+		end
+
+		local focus = smoothTarget
+		local activeDist = self.dist
+		local activePitch = self.pitch
+		if cinematic and cineBlend > 0 then
+			focus = smoothTarget:Lerp(cinematic.targetPos, cineBlend)
+			activeDist = self.dist + (cinematic.dist - self.dist) * cineBlend
+			activePitch = self.pitch + (cinematic.pitch - self.pitch) * cineBlend
+		end
+
+		-- Orbital offset behind camera yaw
+		local cosP = math.cos(activePitch)
+		local sinP = math.sin(activePitch)
+		local offset = Vector3.new(
+			math.sin(self.yaw) * cosP * activeDist,
+			sinP * activeDist,
+			math.cos(self.yaw) * cosP * activeDist
+		)
+
+		-- Quadratic trauma camera shake
+		local shakeOffset = Vector3.zero
+		if trauma > 0 then
+			shakeTime += dt * 42
+			local s = trauma * trauma * 1.4
+			shakeOffset = Vector3.new(
+				math.sin(shakeTime * 1.3) * s,
+				math.cos(shakeTime * 1.9) * s,
+				math.sin(shakeTime * 2.3) * s * 0.5
+			)
+			trauma = math.max(0, trauma - TRAUMA_DECAY * dt)
+		end
+
+		local camPos = focus + offset + shakeOffset
+		cam.CFrame = CFrame.lookAt(camPos, focus)
+	end
+
+	return self :: CameraCtrl
+end
+
+return CameraController
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="Folder" referent="30">
+          <Properties>
+            <string name="Name">Input</string>
+          </Properties>
+          <Item class="ModuleScript" referent="31">
+            <Properties>
+              <string name="Name">InputManager</string>
+              <string name="Source"><![CDATA[--!strict
+-- InputManager (Client): Unified PC (keyboard + mouse/pointer-lock) & Mobile (virtual joystick + touch buttons).
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+export type ActionName = "Jump" | "Dash" | "Ultimate" | "Interact" | "Rescue" | "MapToggle"
+
+export type InputController = {
+	getMoveAxes: (self: InputController) -> (number, number),
+	isDown: (self: InputController, action: ActionName) -> boolean,
+	consumeHit: (self: InputController, action: ActionName) -> boolean,
+	consumeLookDelta: (self: InputController) -> (number, number),
+	consumeZoomDelta: (self: InputController) -> number,
+	isTouch: (self: InputController) -> boolean,
+	isPointerLocked: (self: InputController) -> boolean,
+	setPointerLock: (self: InputController, locked: boolean) -> (),
+	endFrame: (self: InputController) -> (),
+	destroy: (self: InputController) -> (),
+}
+
+local InputManager = {}
+
+local MOUSE_SENSITIVITY = 0.0045
+local TOUCH_LOOK_SENSITIVITY = 0.0065
+local STICK_RADIUS = 56
+local STICK_DEADZONE = 0.12
+
+local KEY_TO_ACTION: { [Enum.KeyCode]: ActionName } = {
+	[Enum.KeyCode.Space] = "Jump",
+	[Enum.KeyCode.LeftShift] = "Dash",
+	[Enum.KeyCode.RightShift] = "Dash",
+	[Enum.KeyCode.LeftControl] = "Dash",
+	[Enum.KeyCode.R] = "Ultimate",
+	[Enum.KeyCode.E] = "Interact",
+	[Enum.KeyCode.F8] = "Rescue",
+	[Enum.KeyCode.M] = "MapToggle",
+}
+
+local function makeRoundButton(
+	parent: Instance,
+	name: string,
+	label: string,
+	sizePx: number,
+	pos: UDim2,
+	bgColor: Color3
+): TextButton
+	local btn = Instance.new("TextButton")
+	btn.Name = name
+	btn.Size = UDim2.fromOffset(sizePx, sizePx)
+	btn.Position = pos
+	btn.AnchorPoint = Vector2.new(0.5, 0.5)
+	btn.BackgroundColor3 = bgColor
+	btn.BackgroundTransparency = 0.25
+	btn.Text = label
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 15
+	btn.AutoButtonColor = false
+	btn.Parent = parent
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = btn
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(20, 24, 34)
+	stroke.Thickness = 2
+	stroke.Parent = btn
+
+	return btn
+end
+
+function InputManager.new(): InputController
+	local keysDown: { [Enum.KeyCode]: boolean } = {}
+	local actionDown: { [ActionName]: boolean } = {}
+	local actionHits: { [ActionName]: boolean } = {}
+	local connections: { RBXScriptConnection } = {}
+
+	local lookDX = 0
+	local lookDY = 0
+	local zoomDelta = 0
+	local rightMouseHeld = false
+	local pointerLocked = false
+	local autoRun = false
+
+	-- Mobile touch state
+	local isTouchDevice = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local stickX = 0
+	local stickY = 0
+	local stickTouch: InputObject? = nil
+	local lookTouch: InputObject? = nil
+	local lastLookPos: Vector2? = nil
+	local touchGui: ScreenGui? = nil
+
+	local function triggerAction(action: ActionName, down: boolean)
+		if down then
+			if not actionDown[action] then
+				actionHits[action] = true
+			end
+			actionDown[action] = true
+		else
+			actionDown[action] = false
+		end
+	end
+
+	-- Keyboard & Mouse listeners
+	table.insert(
+		connections,
+		UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+			if gameProcessed then
+				return
+			end
+			if input.UserInputType == Enum.UserInputType.Keyboard then
+				keysDown[input.KeyCode] = true
+				local act = KEY_TO_ACTION[input.KeyCode]
+				if act then
+					triggerAction(act, true)
+				end
+				if input.KeyCode == Enum.KeyCode.CapsLock then
+					autoRun = not autoRun
+				end
+			elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+				rightMouseHeld = true
+				UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+			end
+		end)
+	)
+
+	table.insert(
+		connections,
+		UserInputService.InputEnded:Connect(function(input: InputObject)
+			if input.UserInputType == Enum.UserInputType.Keyboard then
+				keysDown[input.KeyCode] = false
+				local act = KEY_TO_ACTION[input.KeyCode]
+				if act then
+					triggerAction(act, false)
+				end
+			elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+				rightMouseHeld = false
+				if not pointerLocked then
+					UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+				end
+			end
+		end)
+	)
+
+	table.insert(
+		connections,
+		UserInputService.InputChanged:Connect(function(input: InputObject, gameProcessed: boolean)
+			if input.UserInputType == Enum.UserInputType.MouseMovement then
+				if pointerLocked or rightMouseHeld then
+					lookDX += input.Delta.X * MOUSE_SENSITIVITY
+					lookDY += input.Delta.Y * MOUSE_SENSITIVITY
+				end
+			elseif input.UserInputType == Enum.UserInputType.MouseWheel and not gameProcessed then
+				zoomDelta -= input.Position.Z * 2.5
+			end
+		end)
+	)
+
+	-- Mobile Virtual Joystick + Tactile Action Buttons
+	if UserInputService.TouchEnabled then
+		local player = Players.LocalPlayer
+		local playerGui = player and player:WaitForChild("PlayerGui")
+		if playerGui then
+			local gui = Instance.new("ScreenGui")
+			gui.Name = "MobileTouchControls"
+			gui.ResetOnSpawn = false
+			gui.IgnoreGuiInset = true
+			gui.Parent = playerGui
+			touchGui = gui
+
+			-- Virtual joystick base (bottom-left)
+			local stickBase = Instance.new("Frame")
+			stickBase.Name = "StickBase"
+			stickBase.Size = UDim2.fromOffset(STICK_RADIUS * 2, STICK_RADIUS * 2)
+			stickBase.Position = UDim2.new(0, 96, 1, -96)
+			stickBase.AnchorPoint = Vector2.new(0.5, 0.5)
+			stickBase.BackgroundColor3 = Color3.fromRGB(20, 26, 38)
+			stickBase.BackgroundTransparency = 0.55
+			stickBase.Parent = gui
+
+			local baseCorner = Instance.new("UICorner")
+			baseCorner.CornerRadius = UDim.new(1, 0)
+			baseCorner.Parent = stickBase
+
+			local knob = Instance.new("Frame")
+			knob.Name = "Knob"
+			knob.Size = UDim2.fromOffset(44, 44)
+			knob.Position = UDim2.fromScale(0.5, 0.5)
+			knob.AnchorPoint = Vector2.new(0.5, 0.5)
+			knob.BackgroundColor3 = Color3.fromRGB(115, 220, 255)
+			knob.BackgroundTransparency = 0.2
+			knob.Parent = stickBase
+
+			local knobCorner = Instance.new("UICorner")
+			knobCorner.CornerRadius = UDim.new(1, 0)
+			knobCorner.Parent = knob
+
+			local function updateStickFromPos(pos: Vector3)
+				local center = stickBase.AbsolutePosition + stickBase.AbsoluteSize * 0.5
+				local dx = pos.X - center.X
+				local dy = pos.Y - center.Y
+				local dist = math.sqrt(dx * dx + dy * dy)
+				local clamped = math.min(dist, STICK_RADIUS)
+				local nx = if dist > 1e-4 then dx / dist else 0
+				local ny = if dist > 1e-4 then dy / dist else 0
+				knob.Position = UDim2.new(0.5, nx * clamped, 0.5, ny * clamped)
+				local mag = clamped / STICK_RADIUS
+				if mag < STICK_DEADZONE then
+					stickX = 0
+					stickY = 0
+				else
+					local scaled = (mag - STICK_DEADZONE) / (1 - STICK_DEADZONE)
+					stickX = nx * scaled
+					stickY = -ny * scaled -- up on screen = +forward
+				end
+			end
+
+			table.insert(
+				connections,
+				UserInputService.TouchStarted:Connect(function(touch: InputObject, gameProcessed: boolean)
+					if gameProcessed then
+						return
+					end
+					local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+					if touch.Position.X < vp.X * 0.45 and stickTouch == nil then
+						stickTouch = touch
+						updateStickFromPos(touch.Position)
+					elseif touch.Position.X >= vp.X * 0.45 and lookTouch == nil then
+						lookTouch = touch
+						lastLookPos = Vector2.new(touch.Position.X, touch.Position.Y)
+					end
+				end)
+			)
+
+			table.insert(
+				connections,
+				UserInputService.TouchMoved:Connect(function(touch: InputObject)
+					if touch == stickTouch then
+						updateStickFromPos(touch.Position)
+					elseif touch == lookTouch and lastLookPos then
+						local cur = Vector2.new(touch.Position.X, touch.Position.Y)
+						local delta = cur - lastLookPos
+						lastLookPos = cur
+						lookDX += delta.X * TOUCH_LOOK_SENSITIVITY
+						lookDY += delta.Y * TOUCH_LOOK_SENSITIVITY
+					end
+				end)
+			)
+
+			table.insert(
+				connections,
+				UserInputService.TouchEnded:Connect(function(touch: InputObject)
+					if touch == stickTouch then
+						stickTouch = nil
+						stickX = 0
+						stickY = 0
+						knob.Position = UDim2.fromScale(0.5, 0.5)
+					elseif touch == lookTouch then
+						lookTouch = nil
+						lastLookPos = nil
+					end
+				end)
+			)
+
+			-- Tactile action buttons (bottom-right)
+			local jumpBtn = makeRoundButton(gui, "JumpBtn", "JUMP", 68, UDim2.new(1, -68, 1, -72), Color3.fromRGB(64, 196, 118))
+			local dashBtn = makeRoundButton(gui, "DashBtn", "DASH", 60, UDim2.new(1, -148, 1, -62), Color3.fromRGB(56, 182, 255))
+			local ultBtn = makeRoundButton(gui, "UltBtn", "ULT", 62, UDim2.new(1, -74, 1, -154), Color3.fromRGB(255, 134, 48))
+			local useBtn = makeRoundButton(gui, "UseBtn", "E", 50, UDim2.new(1, -150, 1, -138), Color3.fromRGB(168, 110, 255))
+
+			local function bindTouchBtn(btn: TextButton, action: ActionName)
+				table.insert(connections, btn.InputBegan:Connect(function()
+					triggerAction(action, true)
+				end))
+				table.insert(connections, btn.InputEnded:Connect(function()
+					triggerAction(action, false)
+				end))
+			end
+
+			bindTouchBtn(jumpBtn, "Jump")
+			bindTouchBtn(dashBtn, "Dash")
+			bindTouchBtn(ultBtn, "Ultimate")
+			bindTouchBtn(useBtn, "Interact")
+		end
+	end
+
+	local self = {} :: InputController
+
+	function self:getMoveAxes(): (number, number)
+		local kx = 0
+		local ky = 0
+		if keysDown[Enum.KeyCode.D] or keysDown[Enum.KeyCode.Right] then
+			kx += 1
+		end
+		if keysDown[Enum.KeyCode.A] or keysDown[Enum.KeyCode.Left] then
+			kx -= 1
+		end
+		if keysDown[Enum.KeyCode.W] or keysDown[Enum.KeyCode.Up] then
+			ky += 1
+		end
+		if keysDown[Enum.KeyCode.S] or keysDown[Enum.KeyCode.Down] then
+			ky -= 1
+		end
+
+		if ky < 0 then
+			autoRun = false
+		elseif ky == 0 and autoRun then
+			ky = 1
+		end
+
+		local mx = if kx ~= 0 then kx else stickX
+		local my = if ky ~= 0 then ky else stickY
+		local len = math.sqrt(mx * mx + my * my)
+		if len > 1 then
+			mx /= len
+			my /= len
+		end
+		return mx, my
+	end
+
+	function self:isDown(action: ActionName): boolean
+		return actionDown[action] == true
+	end
+
+	function self:consumeHit(action: ActionName): boolean
+		if actionHits[action] then
+			actionHits[action] = false
+			return true
+		end
+		return false
+	end
+
+	function self:consumeLookDelta(): (number, number)
+		local dx, dy = lookDX, lookDY
+		lookDX = 0
+		lookDY = 0
+		return dx, dy
+	end
+
+	function self:consumeZoomDelta(): number
+		local dz = zoomDelta
+		zoomDelta = 0
+		return dz
+	end
+
+	function self:isTouch(): boolean
+		return isTouchDevice
+	end
+
+	function self:isPointerLocked(): boolean
+		return pointerLocked
+	end
+
+	function self:setPointerLock(locked: boolean)
+		pointerLocked = locked
+		if locked then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		elseif not rightMouseHeld then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		end
+	end
+
+	function self:endFrame()
+		table.clear(actionHits)
+	end
+
+	function self:destroy()
+		for _, conn in connections do
+			conn:Disconnect()
+		end
+		table.clear(connections)
+		if touchGui then
+			touchGui:Destroy()
+			touchGui = nil
+		end
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
+
+	return self
+end
+
+return InputManager
+]]></string>
+            </Properties>
+          </Item>
+        </Item>
+        <Item class="ModuleScript" referent="32">
+          <Properties>
+            <string name="Name">MovementController</string>
+            <string name="Source"><![CDATA[--!strict
+-- MovementController (Client): 3D camera-relative movement, Jump/Double-Jump, Glide, Wall-Climb,
+-- Ground Dash + Feet Cooldown Arc, Air Dive-Slam, Ice/Water physics, Stuck Rescue,
+-- 20 Hz ClientMotion binary transmission, and authoritative server correction handling.
+
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameConstants = require(Shared:WaitForChild("GameConstants"))
+local PacketCodec = require(Shared:WaitForChild("PacketCodec"))
+local HeightGrid = require(Shared:WaitForChild("HeightGrid"))
+local InputManager = require(script.Parent:WaitForChild("Input"):WaitForChild("InputManager"))
+local CameraController = require(script.Parent:WaitForChild("CameraController"))
+
+type Grid = HeightGrid.Grid
+type InputCtrl = InputManager.InputController
+type CameraCtrl = CameraController.CameraCtrl
+
+export type MovementOptions = {
+	grid: Grid,
+	input: InputCtrl,
+	camera: CameraCtrl,
+	motionRemote: UnreliableRemoteEvent,
+	playerActionRemote: RemoteEvent?,
+	moveSpeedStat: number?,
+	extraJumps: number?,
+	canGlide: boolean?,
+	canWallClimb: boolean?,
+	onSlam: ((x: number, y: number, z: number, dropStuds: number) -> ())?,
+}
+
+export type MovementCtrl = {
+	pos: Vector3,
+	vel: Vector3,
+	grounded: boolean,
+	hp: number,
+	maxHp: number,
+	applyCorrection: (self: MovementCtrl, x: number, y: number, z: number) -> (),
+	rescue: (self: MovementCtrl) -> boolean,
+	setHp: (self: MovementCtrl, hp: number, maxHp: number) -> (),
+	update: (self: MovementCtrl, dt: number) -> (),
+	destroy: (self: MovementCtrl) -> (),
+}
+
+local MovementController = {}
+
+local MF = PacketCodec.MotionFlags
+local SEND_INTERVAL = 1 / 20 -- 20 Hz ClientMotion per TAREAS_FASE1.md
+local JUMP_VEL = 43.0 -- clears > 8.8 studs (above BOSS_JUMP_CLEAR_HEIGHT_STUDS = 7.7)
+local STEP_UP_STUDS = 2.2 -- ~0.63 m
+local SWEPT_STEP_THRESHOLD = 4.2 -- ~1.2 m
+
+-- Builds visual proxy for local player: 2.5D character billboard + ground shadow + zero-eye-travel feet HP & Dash arc
+local function buildPlayerProxy(startPos: Vector3): (Part, Part, Frame, Frame, TextLabel)
+	local root = Instance.new("Part")
+	root.Name = "LocalHeroProxy"
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanTouch = false
+	root.CanQuery = false
+	root.Transparency = 1
+	root.Size = Vector3.new(3.5, 5.5, 3.5)
+	root.CFrame = CFrame.new(startPos)
+	root.Parent = Workspace
+
+	-- Placeholder 2.5D hero billboard (replaced with spritesheet frames in Phase 2)
+	local spriteGui = Instance.new("BillboardGui")
+	spriteGui.Name = "HeroSprite"
+	spriteGui.Adornee = root
+	spriteGui.Size = UDim2.fromScale(5.2, 5.8)
+	spriteGui.StudsOffsetWorldSpace = Vector3.new(0, 2.9, 0)
+	spriteGui.LightInfluence = 0.25
+	spriteGui.Parent = root
+
+	local spriteFrame = Instance.new("Frame")
+	spriteFrame.Size = UDim2.fromScale(0.75, 0.85)
+	spriteFrame.Position = UDim2.fromScale(0.5, 0.5)
+	spriteFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	spriteFrame.BackgroundColor3 = Color3.fromRGB(255, 138, 56)
+	spriteFrame.Parent = spriteGui
+
+	local spCorner = Instance.new("UICorner")
+	spCorner.CornerRadius = UDim.new(0.22, 0)
+	spCorner.Parent = spriteFrame
+
+	local spStroke = Instance.new("UIStroke")
+	spStroke.Color = Color3.fromRGB(16, 18, 26)
+	spStroke.Thickness = 3
+	spStroke.Parent = spriteFrame
+
+	-- Zero-Eye-Travel Feet HUD (HP bar + celeste Dash cooldown indicator, faithful to live observation)
+	local feetGui = Instance.new("BillboardGui")
+	feetGui.Name = "FeetHud"
+	feetGui.Adornee = root
+	feetGui.Size = UDim2.fromOffset(104, 34)
+	feetGui.StudsOffsetWorldSpace = Vector3.new(0, -0.4, 0)
+	feetGui.AlwaysOnTop = true
+	feetGui.Parent = root
+
+	local hpBg = Instance.new("Frame")
+	hpBg.Size = UDim2.new(1, 0, 0, 14)
+	hpBg.Position = UDim2.new(0, 0, 0, 0)
+	hpBg.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
+	hpBg.Parent = feetGui
+	local hpBgCorner = Instance.new("UICorner")
+	hpBgCorner.CornerRadius = UDim.new(0, 6)
+	hpBgCorner.Parent = hpBg
+	local hpStroke = Instance.new("UIStroke")
+	hpStroke.Color = Color3.fromRGB(12, 16, 22)
+	hpStroke.Thickness = 1.5
+	hpStroke.Parent = hpBg
+
+	local hpFill = Instance.new("Frame")
+	hpFill.Size = UDim2.fromScale(1, 1)
+	hpFill.BackgroundColor3 = Color3.fromRGB(82, 230, 126)
+	hpFill.BorderSizePixel = 0
+	hpFill.Parent = hpBg
+	local hpFillCorner = Instance.new("UICorner")
+	hpFillCorner.CornerRadius = UDim.new(0, 6)
+	hpFillCorner.Parent = hpFill
+
+	local hpLabel = Instance.new("TextLabel")
+	hpLabel.Size = UDim2.fromScale(1, 1)
+	hpLabel.BackgroundTransparency = 1
+	hpLabel.Text = "111"
+	hpLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	hpLabel.TextStrokeTransparency = 0.2
+	hpLabel.Font = Enum.Font.GothamBold
+	hpLabel.TextSize = 11
+	hpLabel.Parent = hpBg
+
+	-- Celeste Dash cooldown gauge right below HP bar
+	local dashBg = Instance.new("Frame")
+	dashBg.Size = UDim2.new(0.68, 0, 0, 6)
+	dashBg.Position = UDim2.new(0.16, 0, 0, 19)
+	dashBg.BackgroundColor3 = Color3.fromRGB(20, 32, 46)
+	dashBg.BackgroundTransparency = 0.25
+	dashBg.Parent = feetGui
+	local dBgCorner = Instance.new("UICorner")
+	dBgCorner.CornerRadius = UDim.new(1, 0)
+	dBgCorner.Parent = dashBg
+
+	local dashFill = Instance.new("Frame")
+	dashFill.Size = UDim2.fromScale(1, 1)
+	dashFill.BackgroundColor3 = Color3.fromRGB(102, 226, 255)
+	dashFill.BorderSizePixel = 0
+	dashFill.Parent = dashBg
+	local dFillCorner = Instance.new("UICorner")
+	dFillCorner.CornerRadius = UDim.new(1, 0)
+	dFillCorner.Parent = dashFill
+
+	-- Ground height shadow disc (glued to ground surface directly under player)
+	local shadow = Instance.new("Part")
+	shadow.Name = "HeroGroundShadow"
+	shadow.Anchored = true
+	shadow.CanCollide = false
+	shadow.CanTouch = false
+	shadow.CanQuery = false
+	shadow.Shape = Enum.PartType.Cylinder
+	shadow.Size = Vector3.new(0.12, 4.2, 4.2)
+	shadow.Color = Color3.fromRGB(16, 20, 28)
+	shadow.Material = Enum.Material.SmoothPlastic
+	shadow.Transparency = 0.55
+	shadow.CFrame = CFrame.new(startPos) * CFrame.Angles(0, 0, math.pi * 0.5)
+	shadow.Parent = Workspace
+
+	return root, shadow, hpFill, dashFill, hpLabel
+end
+
+function MovementController.new(opts: MovementOptions): MovementCtrl
+	local grid = opts.grid
+	local input = opts.input
+	local camera = opts.camera
+	local motionRemote = opts.motionRemote
+	local playerActionRemote = opts.playerActionRemote
+
+	local startY = grid:surface(0, 0)
+	local startPos = Vector3.new(0, startY, 0)
+	local heroProxy, shadowPart, hpFill, dashFill, hpLabel = buildPlayerProxy(startPos)
+
+	local self = {
+		pos = startPos,
+		vel = Vector3.zero,
+		grounded = true,
+		hp = 111,
+		maxHp = 111,
+	} :: any
+
+	local moveSpeedStat = opts.moveSpeedStat or 1.0
+	local maxExtraJumps = opts.extraJumps or 1
+	local canGlide = opts.canGlide == true
+	local canWallClimb = opts.canWallClimb == true
+	local radius = GameConstants.PLAYER_RADIUS_STUDS
+
+	local jumpsLeft = maxExtraJumps
+	local slideT = 0
+	local slideCd = 0
+	local diving = false
+	local slamCd = 0
+	local apexY = startY
+	local gliding = false
+	local climbing = false
+	local skateT = 0
+	local stuckT = 0
+	local squash = 0
+
+	local seq = 0
+	local sendAcc = 0
+
+	local function refreshFeetHud()
+		local hpFrac = math.clamp(self.hp / math.max(1, self.maxHp), 0, 1)
+		hpFill.Size = UDim2.fromScale(hpFrac, 1)
+		hpLabel.Text = tostring(math.round(self.hp))
+
+		local dashReadyFrac = 1 - math.clamp(slideCd / GameConstants.DASH_COOLDOWN, 0, 1)
+		dashFill.Size = UDim2.fromScale(dashReadyFrac, 1)
+		dashFill.BackgroundColor3 = if dashReadyFrac >= 0.999
+			then Color3.fromRGB(110, 232, 255)
+			else Color3.fromRGB(64, 152, 210)
+	end
+
+	function self:setHp(hp: number, maxHp: number)
+		self.hp = hp
+		self.maxHp = math.max(1, maxHp)
+		refreshFeetHud()
+	end
+
+	function self:applyCorrection(x: number, y: number, z: number)
+		self.pos = Vector3.new(x, y, z)
+		self.vel = Vector3.zero
+		slideT = 0
+		diving = false
+		stuckT = 0
+	end
+
+	function self:rescue(): boolean
+		local fx, fz = grid:freeSpot(self.pos.X, self.pos.Z, radius)
+		local fy = grid:surface(fx, fz) + 0.35
+		self.pos = Vector3.new(fx, fy, fz)
+		self.vel = Vector3.zero
+		slideT = 0
+		diving = false
+		stuckT = 0
+		if playerActionRemote then
+			playerActionRemote:FireServer({ action = "Rescue" })
+		end
+		return true
+	end
+
+	function self:update(rawDt: number)
+		local dt = math.min(GameConstants.MAX_SIM_DT, math.max(1 / 240, rawDt))
+
+		slideCd = math.max(0, slideCd - dt)
+		slamCd = math.max(0, slamCd - dt)
+		squash *= math.exp(-dt * 12)
+
+		if input:consumeHit("Rescue") then
+			self:rescue()
+		end
+
+		-- 1. Camera-relative move direction
+		local stickX, stickY = input:getMoveAxes()
+		local yaw = camera:getYaw()
+		local fwdX = -math.sin(yaw)
+		local fwdZ = -math.cos(yaw)
+		local rightX = math.cos(yaw)
+		local rightZ = -math.sin(yaw)
+
+		local dirX = fwdX * stickY + rightX * stickX
+		local dirZ = fwdZ * stickY + rightZ * stickX
+		local moveMag = math.sqrt(dirX * dirX + dirZ * dirZ)
+		if moveMag > 1e-4 then
+			dirX /= moveMag
+			dirZ /= moveMag
+		end
+
+		-- 2. Terrain surface & water/ice modifiers
+		local px, py, pz = self.pos.X, self.pos.Y, self.pos.Z
+		local vx, vy, vz = self.vel.X, self.vel.Y, self.vel.Z
+		local groundH = grid:heightAt(px, pz)
+		local waterY = grid:waterAt(px, pz)
+		local onIce = grid:isIce(px, pz) and py <= waterY + 1.0
+		local swimming = grid.hasWater and not grid.frozen and groundH < waterY - 1.9
+		local wading = grid.hasWater and not grid.frozen and not swimming and groundH < waterY - 0.15
+
+		local targetSpeed = GameConstants.PLAYER_BASE_SPEED_STUDS * moveSpeedStat
+		if onIce then
+			if moveMag > 0.1 and self.grounded then
+				skateT = math.min(1.5, skateT + dt)
+			else
+				skateT = math.max(0, skateT - dt * 0.6)
+			end
+			targetSpeed *= (1.2 + 0.3 * (skateT / 1.5))
+		else
+			skateT = math.max(0, skateT - dt * 4)
+		end
+
+		if swimming and py <= waterY + 1.2 then
+			targetSpeed *= 0.70
+		elseif wading and py <= waterY + 1.2 then
+			targetSpeed *= 0.85
+		end
+
+		-- 3. Dash (ground) OR Dive-Slam (air > DIVE_MIN_HEIGHT_STUDS)
+		if input:consumeHit("Dash") then
+			local heightAbove = py - groundH
+			if not self.grounded and not swimming and not diving and not climbing and heightAbove > GameConstants.DIVE_MIN_HEIGHT_STUDS then
+				diving = true
+				vy = GameConstants.DIVE_FALL_SPEED_STUDS
+				vx *= GameConstants.DIVE_HORIZ_DAMP
+				vz *= GameConstants.DIVE_HORIZ_DAMP
+				squash = -0.7
+				if playerActionRemote then
+					playerActionRemote:FireServer({ action = "DiveSlam" })
+				end
+			elseif self.grounded and slideCd <= 0 and moveMag > 0.05 then
+				slideT = if onIce then GameConstants.DASH_DURATION_ICE else GameConstants.DASH_DURATION
+				slideCd = GameConstants.DASH_COOLDOWN
+				local burst = if onIce then GameConstants.DASH_SPEED_MULT_ICE else GameConstants.DASH_SPEED_MULT
+				vx = dirX * targetSpeed * burst
+				vz = dirZ * targetSpeed * burst
+				if playerActionRemote then
+					playerActionRemote:FireServer({ action = "Dash", dir = Vector2.new(dirX, dirZ) })
+				end
+			end
+		end
+
+		-- 4. Horizontal acceleration / Dash drag / Ice skating
+		if slideT > 0 then
+			slideT = math.max(0, slideT - dt)
+			local drag = math.exp(-dt * (if onIce then GameConstants.DASH_DRAG_ICE else GameConstants.DASH_DRAG))
+			vx *= drag
+			vz *= drag
+		elseif self.grounded and onIce then
+			if moveMag > 0.05 then
+				vx += dirX * 42 * dt
+				vz += dirZ * 42 * dt
+			else
+				local iceDrag = math.exp(-dt * 0.35)
+				vx *= iceDrag
+				vz *= iceDrag
+			end
+			local nx, _, nz = grid:normal(px, pz)
+			vx += nx * (28 * GameConstants.STUDS_PER_METER) * dt
+			vz += nz * (28 * GameConstants.STUDS_PER_METER) * dt
+			local sp = math.sqrt(vx * vx + vz * vz)
+			local maxIce = targetSpeed * 1.7
+			if sp > maxIce then
+				vx *= maxIce / sp
+				vz *= maxIce / sp
+			end
+		else
+			local accel = if self.grounded then 18 else 7
+			local blend = 1 - math.exp(-accel * dt)
+			local wantX = dirX * targetSpeed * moveMag
+			local wantZ = dirZ * targetSpeed * moveMag
+			vx += (wantX - vx) * blend
+			vz += (wantZ - vz) * blend
+		end
+
+		-- 5. Jump, Double-Jump, Glide & Gravity
+		if input:consumeHit("Jump") then
+			if self.grounded or (swimming and py <= waterY + 1.2) then
+				vy = JUMP_VEL
+				self.grounded = false
+				jumpsLeft = maxExtraJumps
+				squash = -0.45
+			elseif jumpsLeft > 0 then
+				jumpsLeft -= 1
+				vy = JUMP_VEL * GameConstants.EXTRA_JUMP_VEL_RATIO
+				diving = false
+				squash = -0.45
+			end
+		end
+
+		gliding = false
+		if diving then
+			vy = math.min(vy, GameConstants.DIVE_FALL_SPEED_STUDS)
+		elseif not self.grounded and canGlide and input:isDown("Jump") and vy < GameConstants.GLIDE_MAX_FALL_STUDS then
+			vy = GameConstants.GLIDE_MAX_FALL_STUDS
+			gliding = true
+		end
+		vy -= GameConstants.GRAVITY_STUDS * dt
+
+		-- 6. Step-up cliff check + Swept solid-box collision resolution
+		local stepX = vx * dt
+		local stepZ = vz * dt
+		local nextX = px + stepX
+		local nextZ = pz + stepZ
+		local blocked = false
+		climbing = false
+
+		local maxStepY = py + STEP_UP_STUDS
+		if grid:heightAt(nextX, pz) > maxStepY then
+			vx = 0
+			blocked = true
+		else
+			px = nextX
+		end
+		if grid:heightAt(px, nextZ) > maxStepY then
+			vz = 0
+			blocked = true
+		else
+			pz = nextZ
+		end
+
+		if blocked and moveMag > 0.1 and canWallClimb then
+			vy = math.max(vy, GameConstants.WALL_CLIMB_SPEED_STUDS)
+			climbing = true
+		end
+
+		local moved = math.sqrt((px - self.pos.X) ^ 2 + (pz - self.pos.Z) ^ 2)
+		if moved > SWEPT_STEP_THRESHOLD then
+			local steps = math.ceil(moved / 2.5)
+			local startX, startZ = self.pos.X, self.pos.Z
+			for i = 1, steps do
+				local frac = i / steps
+				local sx = startX + (px - startX) * frac
+				local sz = startZ + (pz - startZ) * frac
+				local rx, rz, hit = grid:resolve(sx, sz, radius)
+				if hit then
+					px, pz = rx, rz
+					vx, vz = 0, 0
+					break
+				end
+			end
+		else
+			local rx, rz = grid:resolve(px, pz, radius)
+			px, pz = rx, rz
+		end
+
+		-- Auto anti-stuck rescue (matches GDD stuckT > 3.0 s)
+		if moveMag > 0.2 and self.grounded and slideT <= 0 and moved < targetSpeed * dt * 0.2 then
+			stuckT += dt
+			if stuckT > GameConstants.STUCK_RESCUE_SECONDS then
+				self:rescue()
+				px, py, pz = self.pos.X, self.pos.Y, self.pos.Z
+				vx, vy, vz = 0, 0, 0
+			end
+		else
+			stuckT = math.max(0, stuckT - dt * 2)
+		end
+
+		-- 7. Vertical integration & landing / Dive-Slam trigger
+		py += vy * dt
+		local floorY = grid:surface(px, pz)
+		if swimming then
+			floorY = waterY - 1.6
+		end
+
+		if self.grounded then
+			apexY = py
+		else
+			apexY = math.max(apexY, py)
+		end
+
+		if py <= floorY then
+			local wasDiving = diving
+			local dropHeight = math.max(0, apexY - floorY)
+			py = floorY
+			vy = 0
+			self.grounded = true
+			jumpsLeft = maxExtraJumps
+			diving = false
+			gliding = false
+
+			if wasDiving and slamCd <= 0 then
+				slamCd = GameConstants.DIVE_COOLDOWN
+				squash = 0.85
+				camera:addTrauma(0.35)
+				if opts.onSlam then
+					opts.onSlam(px, floorY, pz, dropHeight)
+				end
+			end
+		else
+			self.grounded = false
+		end
+
+		self.pos = Vector3.new(px, py, pz)
+		self.vel = Vector3.new(vx, vy, vz)
+
+		-- 8. Update visual proxy, squash, ground shadow & feet HUD
+		local scaleY = math.clamp(1 - squash * 0.28, 0.65, 1.35)
+		heroProxy.CFrame = CFrame.new(px, py + (scaleY - 1) * 1.4, pz)
+		local heightScale = math.clamp(1 - (py - floorY) / 36, 0.45, 1.0)
+		shadowPart.Size = Vector3.new(0.12, 4.2 * heightScale, 4.2 * heightScale)
+		shadowPart.CFrame = CFrame.new(px, floorY + 0.08, pz) * CFrame.Angles(0, 0, math.pi * 0.5)
+		refreshFeetHud()
+
+		-- 9. Transmit 20 Hz ClientMotion binary packet (20 bytes via PacketCodec)
+		sendAcc += dt
+		if sendAcc >= SEND_INTERVAL then
+			sendAcc -= SEND_INTERVAL
+			seq = (seq + 1) % 65536
+			local flags = 0
+			if slideT > 0 then
+				flags += MF.Dashing
+			end
+			if not self.grounded then
+				flags += MF.Airborne
+			end
+			if diving then
+				flags += MF.Diving
+			end
+			if gliding then
+				flags += MF.Gliding
+			end
+			if climbing then
+				flags += MF.WallClimb
+			end
+
+			local buf = PacketCodec.encodeMotion({
+				seq = seq,
+				x = px,
+				y = py,
+				z = pz,
+				t = os.clock(),
+				flags = flags,
+			})
+			motionRemote:FireServer(buf)
+		end
+	end
+
+	function self:destroy()
+		heroProxy:Destroy()
+		shadowPart:Destroy()
+	end
+
+	refreshFeetHud()
+	return self :: MovementCtrl
+end
+
+return MovementController
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="Folder" referent="33">
+          <Properties>
+            <string name="Name">Render</string>
+          </Properties>
+          <Item class="ModuleScript" referent="34">
+            <Properties>
+              <string name="Name">BillboardAdapter</string>
+              <string name="Source"><![CDATA[--!strict
+-- Adaptador "Billboard": pool de BillboardGui con un ImageLabel que recorta la hoja con
+-- ImageRectOffset / ImageRectSize (en pixeles de la hoja).
+--
+-- Cada BillboardGui cuelga de una Part anclada e invisible (Adornee = esa Part). commit mueve
+-- esas Parts con un solo workspace:BulkMoveTo; el BillboardGui sigue a la Part y siempre mira a
+-- la camara, asi que no hace falta calcular orientacion aqui.
+--
+-- Tamano: Size usa escala = studs (fixed size, recomendado por la doc de MicroProfiler).
+-- LightInfluence: 0.5. AlwaysOnTop = false (con true se dibuja por encima del mundo y cuesta mas).
+--
+-- flipX: ImageRectSize negativo no esta documentado, asi que no se usa. Se cambia Image a
+-- atlas.mirrorAssetId solo cuando el flip cambia. Sin mirrorAssetId, flipX no cambia la imagen.
+-- ImageLabel.Image es string (no Content), a diferencia de Texture.
+--
+-- Pixeles: Roblox no expone el tamano en px de una imagen. El atlas debe indicar pixelSize
+-- (por defecto 512x512, el maximo recomendado por la doc de rendimiento).
+
+local ISpriteAdapter = require(script.Parent.ISpriteAdapter)
+
+type Atlas = ISpriteAdapter.Atlas
+type Handle = ISpriteAdapter.Handle
+type Adapter = ISpriteAdapter.Adapter
+
+local PARKED_CFRAME = CFrame.new(0, -10000, 0)
+local LIGHT_INFLUENCE = 0.5
+local DEFAULT_PIXEL_SIZE = Vector2.new(512, 512)
+
+type Slot = {
+	anchor: BasePart,
+	gui: BillboardGui,
+	label: ImageLabel,
+	inUse: boolean,
+	atlas: Atlas?,
+	frameW: number,
+	frameH: number,
+	col: number,
+	row: number,
+	mirrored: boolean,
+	spriteId: string,
+}
+
+type State = {
+	parent: Instance,
+	slots: { Slot },
+	freeStack: { number },
+	partsBuf: { BasePart },
+	cframeBuf: { CFrame },
+}
+
+local BillboardAdapter = {}
+BillboardAdapter.__index = BillboardAdapter
+
+local function sameAtlas(a: Atlas?, b: Atlas): boolean
+	if a == nil then
+		return false
+	end
+	return a.assetId == b.assetId
+		and a.cols == b.cols
+		and a.rows == b.rows
+		and a.frameStuds == b.frameStuds
+		and a.pixelSize == b.pixelSize
+		and a.mirrorAssetId == b.mirrorAssetId
+end
+
+local function createSlot(state: State): number
+	local anchor = Instance.new("Part")
+	anchor.Name = "SpriteAnchor"
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.CastShadow = false
+	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	anchor.Transparency = 1
+	anchor.CFrame = PARKED_CFRAME
+
+	local gui = Instance.new("BillboardGui")
+	gui.Adornee = anchor
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = LIGHT_INFLUENCE
+	gui.SizeOffset = Vector2.new(0.5, 0.5)
+	gui.Enabled = false
+	gui.Parent = anchor
+
+	local label = Instance.new("ImageLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.ResampleMode = Enum.ResamplerMode.Pixelated
+	label.Parent = gui
+
+	anchor.Parent = state.parent
+
+	local slot: Slot = {
+		anchor = anchor,
+		gui = gui,
+		label = label,
+		inUse = false,
+		atlas = nil,
+		frameW = 0,
+		frameH = 0,
+		col = -1,
+		row = -1,
+		mirrored = false,
+		spriteId = "",
+	}
+	table.insert(state.slots, slot)
+	return #state.slots
+end
+
+-- Configura tamano y asset. Solo se llama cuando cambia el atlas (acquire).
+local function configure(slot: Slot, atlas: Atlas)
+	local px = atlas.pixelSize or DEFAULT_PIXEL_SIZE
+	slot.frameW = px.X / atlas.cols
+	slot.frameH = px.Y / atlas.rows
+	slot.gui.Size = UDim2.fromScale(atlas.frameStuds, atlas.frameStuds)
+	slot.label.Image = atlas.assetId
+	slot.mirrored = false
+	slot.atlas = atlas
+	slot.col = -1
+	slot.row = -1
+end
+
+function BillboardAdapter.new(parent: Instance, prewarm: number?): Adapter
+	local state: State = {
+		parent = parent,
+		slots = {},
+		freeStack = {},
+		partsBuf = {},
+		cframeBuf = {},
+	}
+
+	for _ = 1, prewarm or 0 do
+		local handle = createSlot(state)
+		table.insert(state.freeStack, handle)
+	end
+
+	return setmetatable(state, BillboardAdapter) :: any
+end
+
+function BillboardAdapter.acquire(self: State, spriteId: string, atlas: Atlas): Handle
+	local handle = table.remove(self.freeStack)
+	if handle == nil then
+		handle = createSlot(self)
+	end
+
+	local slot = self.slots[handle]
+	if not sameAtlas(slot.atlas, atlas) then
+		configure(slot, atlas)
+	end
+
+	slot.inUse = true
+	slot.spriteId = spriteId
+	slot.gui.Enabled = true
+	return handle
+end
+
+function BillboardAdapter.setFrame(self: State, handle: Handle, col: number, row: number, flipX: boolean)
+	local slot = self.slots[handle]
+	if slot == nil or not slot.inUse then
+		return
+	end
+	local atlas = slot.atlas
+	if atlas == nil then
+		return
+	end
+
+	local c = math.floor(col) % atlas.cols
+	local r = math.floor(row) % atlas.rows
+	if c ~= slot.col or r ~= slot.row then
+		slot.col = c
+		slot.row = r
+		slot.label.ImageRectOffset = Vector2.new(c * slot.frameW, r * slot.frameH)
+		slot.label.ImageRectSize = Vector2.new(slot.frameW, slot.frameH)
+	end
+
+	-- Cambiar Image solo cuando el flip cambia y hay hoja espejada.
+	local mirror = atlas.mirrorAssetId
+	local wantMirror = flipX and mirror ~= nil
+	if wantMirror ~= slot.mirrored then
+		slot.mirrored = wantMirror
+		if wantMirror and mirror then
+			slot.label.Image = mirror
+		else
+			slot.label.Image = atlas.assetId
+		end
+	end
+end
+
+function BillboardAdapter.release(self: State, handle: Handle)
+	local slot = self.slots[handle]
+	if slot == nil or not slot.inUse then
+		return
+	end
+	slot.inUse = false
+	slot.gui.Enabled = false
+	slot.anchor.CFrame = PARKED_CFRAME
+	table.insert(self.freeStack, handle)
+end
+
+function BillboardAdapter.commit(self: State, positions: { [Handle]: Vector3 })
+	local parts = self.partsBuf
+	local cframes = self.cframeBuf
+	table.clear(parts)
+	table.clear(cframes)
+
+	local n = 0
+	for handle, pos in positions do
+		local slot = self.slots[handle]
+		if slot == nil or not slot.inUse then
+			continue
+		end
+		n += 1
+		parts[n] = slot.anchor
+		cframes[n] = CFrame.new(pos)
+	end
+
+	if n > 0 then
+		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+function BillboardAdapter.destroy(self: State)
+	for _, slot in self.slots do
+		slot.anchor:Destroy()
+	end
+	table.clear(self.slots)
+	table.clear(self.freeStack)
+	table.clear(self.partsBuf)
+	table.clear(self.cframeBuf)
+end
+
+return BillboardAdapter
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="35">
+            <Properties>
+              <string name="Name">ISpriteAdapter</string>
+              <string name="Source"><![CDATA[--!strict
+-- Interfaz de sprites 2.5D para enemigos y props (cliente).
+-- Los jugadores siguen usando BillboardGui directamente (contrato TAREAS_FASE1).
+--
+-- Contrato:
+--   adapter:acquire(spriteId, atlas) -> handle
+--   adapter:setFrame(handle, col, row, flipX)
+--   adapter:release(handle)
+--   adapter:commit(positions)   -- un solo workspace:BulkMoveTo por frame
+--   adapter:destroy()
+
+-- Hoja de sprites. Los tres primeros campos son el contrato base.
+-- Los dos opcionales son extensiones necesarias para implementar lo pedido:
+--   pixelSize: tamano total de la hoja en pixeles. Solo lo usa Billboard (ImageRectOffset/Size
+--              van en px y Roblox no expone el tamano de una imagen de forma sincrona). Por defecto 512x512.
+--   mirrorAssetId: la misma hoja espejada horizontalmente. Lo usa flipX en ambos adapters.
+--              Sin ella, flipX no cambia la imagen (ver QuadTextureAdapter).
+export type Atlas = {
+	assetId: string,
+	cols: number,
+	rows: number,
+	frameStuds: number,
+	pixelSize: Vector2?,
+	mirrorAssetId: string?,
+}
+
+-- Handle opaco: indice interno del pool del adapter.
+export type Handle = number
+
+export type Adapter = {
+	acquire: (self: Adapter, spriteId: string, atlas: Atlas) -> Handle,
+	setFrame: (self: Adapter, handle: Handle, col: number, row: number, flipX: boolean) -> (),
+	release: (self: Adapter, handle: Handle) -> (),
+	commit: (self: Adapter, positions: { [Handle]: Vector3 }) -> (),
+	destroy: (self: Adapter) -> (),
+}
+
+export type Kind = "Quad" | "Billboard"
+
+local ISpriteAdapter = {}
+
+-- Crea un adapter. `parent` debe estar dentro de Workspace (BulkMoveTo solo mueve partes del mundo).
+-- `prewarm` pre-asigna piezas del pool para no crearlas durante el juego.
+-- Los modulos concretos se cargan al llamar (no al cargar este archivo) para evitar dependencias circulares.
+function ISpriteAdapter.create(kind: Kind, parent: Instance, prewarm: number?): Adapter
+	if kind == "Quad" then
+		local QuadTextureAdapter = require(script.Parent.QuadTextureAdapter)
+		return QuadTextureAdapter.new(parent, prewarm)
+	elseif kind == "Billboard" then
+		local BillboardAdapter = require(script.Parent.BillboardAdapter)
+		return BillboardAdapter.new(parent, prewarm)
+	end
+	error(string.format("ISpriteAdapter.create: kind desconocido '%s'", tostring(kind)))
+end
+
+return ISpriteAdapter
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="36">
+            <Properties>
+              <string name="Name">QuadTextureAdapter</string>
+              <string name="Source"><![CDATA[--!strict
+-- Adaptador "Quad": pool de Parts finas, ancladas y sin colision, con una Texture en la cara Front.
+--
+-- Animacion: cada frame cambia solo OffsetStudsU/V. StudsPerTileU/V = frameStuds * cols / rows se fija
+-- al configurar el atlas (no por frame), asi que el asset nunca cambia por frame.
+-- Cada cuadro visible mide frameStuds x frameStuds; el atlas completo ocupa cols*frameStuds studs
+-- de tile, y el offset elige la celda.
+--
+-- Billboard (solo yaw): la cara Front tiene normal -Z, que es el LookVector de la pieza. Con
+-- CFrame.lookAt(pos, target) apuntando a la camara en el plano XZ, la cara frontal mira a la camara
+-- y el sprite queda vertical. No se inclina con la camara.
+--
+-- flipX: la pieza gira 180 grados en Y y se muestra la cara Back, que lleva la hoja espejada
+-- (atlas.mirrorAssetId). Una textura de doble cara con la misma imagen no se ve espejada al girar,
+-- porque cada cara se lee bien desde su lado. Por eso el espejo necesita la hoja espejada. Sin
+-- mirrorAssetId, flipX gira la pieza y la imagen se ve igual.
+-- Las dos Textures reciben siempre el mismo atlas y el mismo offset; solo cambia la rotacion.
+--
+-- Rendimiento: un solo workspace:BulkMoveTo por commit (FireCFrameChanged); pool preasignado;
+-- release aparca la pieza y la marca libre, nunca hace Destroy.
+
+local ISpriteAdapter = require(script.Parent.ISpriteAdapter)
+
+type Atlas = ISpriteAdapter.Atlas
+type Handle = ISpriteAdapter.Handle
+type Adapter = ISpriteAdapter.Adapter
+
+-- Grosor del quad en studs. Solo la cara frontal/trasera importa.
+local THICKNESS = 0.05
+
+-- Lugar donde se aparcan las piezas libres: fuera de la vista y del mundo jugable.
+local PARKED_CFRAME = CFrame.new(0, -10000, 0)
+
+local FLIP_ROTATION = CFrame.Angles(0, math.pi, 0)
+
+-- Signo del desplazamiento de textura por celda. PENDIENTE DE VALIDAR EN STUDIO con SpriteBenchmark:
+-- la doc offline no fija si un OffsetStudsU positivo desplaza la imagen a +U o a -U. Si la celda
+-- que se ve no es la esperada (la hoja aparece desplazada), cambiar a +1.
+local OFFSET_SIGN = -1
+
+type Slot = {
+	part: BasePart,
+	front: Texture,
+	back: Texture,
+	inUse: boolean,
+	flip: boolean,
+	atlas: Atlas?,
+	col: number,
+	row: number,
+	spriteId: string,
+}
+
+type State = {
+	parent: Instance,
+	slots: { Slot },
+	freeStack: { number },
+	partsBuf: { BasePart },
+	cframeBuf: { CFrame },
+}
+
+local QuadTextureAdapter = {}
+QuadTextureAdapter.__index = QuadTextureAdapter
+
+local function sameAtlas(a: Atlas?, b: Atlas): boolean
+	if a == nil then
+		return false
+	end
+	return a.assetId == b.assetId
+		and a.cols == b.cols
+		and a.rows == b.rows
+		and a.frameStuds == b.frameStuds
+		and a.mirrorAssetId == b.mirrorAssetId
+end
+
+-- Crea una pieza nueva y la registra en el pool. Devuelve su handle (indice en slots).
+local function createSlot(state: State): number
+	local part = Instance.new("Part")
+	part.Name = "SpriteQuad"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Color = Color3.new(1, 1, 1)
+	part.Material = Enum.Material.SmoothPlastic
+	part.Size = Vector3.new(1, 1, THICKNESS)
+	part.Transparency = 1
+	part.CFrame = PARKED_CFRAME
+
+	local front = Instance.new("Texture")
+	front.Face = Enum.NormalId.Front
+	front.Parent = part
+
+	local back = Instance.new("Texture")
+	back.Face = Enum.NormalId.Back
+	back.Parent = part
+
+	part.Parent = state.parent
+
+	local slot: Slot = {
+		part = part,
+		front = front,
+		back = back,
+		inUse = false,
+		flip = false,
+		atlas = nil,
+		col = -1,
+		row = -1,
+		spriteId = "",
+	}
+	table.insert(state.slots, slot)
+	return #state.slots
+end
+
+-- Configura tamano, asset y tiling. Solo se llama cuando cambia el atlas (acquire).
+local function configure(slot: Slot, atlas: Atlas)
+	local frameStuds = atlas.frameStuds
+	slot.part.Size = Vector3.new(frameStuds, frameStuds, THICKNESS)
+
+	local tileU = frameStuds * atlas.cols
+	local tileV = frameStuds * atlas.rows
+	local mainContent = Content.fromUri(atlas.assetId)
+	local backContent = Content.fromUri(atlas.mirrorAssetId or atlas.assetId)
+
+	slot.front.ColorMapContent = mainContent
+	slot.front.StudsPerTileU = tileU
+	slot.front.StudsPerTileV = tileV
+
+	slot.back.ColorMapContent = backContent
+	slot.back.StudsPerTileU = tileU
+	slot.back.StudsPerTileV = tileV
+
+	slot.atlas = atlas
+	slot.col = -1
+	slot.row = -1
+end
+
+-- CFrame de una pieza en `pos`, orientada a la camara en yaw (sin inclinacion).
+local function facingCFrame(pos: Vector3, camPos: Vector3, flip: boolean): CFrame
+	local target = Vector3.new(camPos.X, pos.Y, camPos.Z)
+	local cf: CFrame
+	if (target - pos).Magnitude < 1e-3 then
+		cf = CFrame.new(pos)
+	else
+		cf = CFrame.lookAt(pos, target)
+	end
+	if flip then
+		cf = cf * FLIP_ROTATION
+	end
+	return cf
+end
+
+function QuadTextureAdapter.new(parent: Instance, prewarm: number?): Adapter
+	local state: State = {
+		parent = parent,
+		slots = {},
+		freeStack = {},
+		partsBuf = {},
+		cframeBuf = {},
+	}
+
+	for _ = 1, prewarm or 0 do
+		local handle = createSlot(state)
+		table.insert(state.freeStack, handle)
+	end
+
+	return setmetatable(state, QuadTextureAdapter) :: any
+end
+
+function QuadTextureAdapter.acquire(self: State, spriteId: string, atlas: Atlas): Handle
+	local handle = table.remove(self.freeStack)
+	if handle == nil then
+		handle = createSlot(self)
+	end
+
+	local slot = self.slots[handle]
+	if not sameAtlas(slot.atlas, atlas) then
+		configure(slot, atlas)
+	end
+
+	slot.inUse = true
+	slot.flip = false
+	slot.spriteId = spriteId
+	slot.part.Transparency = 0
+	slot.front.Transparency = 0
+	slot.back.Transparency = 0
+	return handle
+end
+
+function QuadTextureAdapter.setFrame(self: State, handle: Handle, col: number, row: number, flipX: boolean)
+	local slot = self.slots[handle]
+	if slot == nil or not slot.inUse then
+		return
+	end
+	local atlas = slot.atlas
+	if atlas == nil then
+		return
+	end
+
+	-- Solo se escriben propiedades si la celda cambia; el flip es una rotacion en commit.
+	slot.flip = flipX
+	local c = math.floor(col) % atlas.cols
+	local r = math.floor(row) % atlas.rows
+	if c == slot.col and r == slot.row then
+		return
+	end
+	slot.col = c
+	slot.row = r
+
+	local offsetU = c * atlas.frameStuds * OFFSET_SIGN
+	local offsetV = r * atlas.frameStuds * OFFSET_SIGN
+	slot.front.OffsetStudsU = offsetU
+	slot.front.OffsetStudsV = offsetV
+	slot.back.OffsetStudsU = offsetU
+	slot.back.OffsetStudsV = offsetV
+end
+
+function QuadTextureAdapter.release(self: State, handle: Handle)
+	local slot = self.slots[handle]
+	if slot == nil or not slot.inUse then
+		return
+	end
+	slot.inUse = false
+	slot.flip = false
+	slot.part.Transparency = 1
+	slot.front.Transparency = 1
+	slot.back.Transparency = 1
+	slot.part.CFrame = PARKED_CFRAME
+	table.insert(self.freeStack, handle)
+end
+
+function QuadTextureAdapter.commit(self: State, positions: { [Handle]: Vector3 })
+	local cam = workspace.CurrentCamera
+	local camPos = if cam then cam.CFrame.Position else Vector3.zero
+
+	local parts = self.partsBuf
+	local cframes = self.cframeBuf
+	table.clear(parts)
+	table.clear(cframes)
+
+	local n = 0
+	for handle, pos in positions do
+		local slot = self.slots[handle]
+		if slot == nil or not slot.inUse then
+			continue
+		end
+		n += 1
+		parts[n] = slot.part
+		cframes[n] = facingCFrame(pos, camPos, slot.flip)
+	end
+
+	if n > 0 then
+		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+function QuadTextureAdapter.destroy(self: State)
+	for _, slot in self.slots do
+		slot.part:Destroy()
+	end
+	table.clear(self.slots)
+	table.clear(self.freeStack)
+	table.clear(self.partsBuf)
+	table.clear(self.cframeBuf)
+end
+
+return QuadTextureAdapter
+]]></string>
+            </Properties>
+          </Item>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

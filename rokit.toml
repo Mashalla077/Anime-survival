@@ -1,0 +1,9 @@
+# Rokit toolchain manifest for Anime Survivor (Roblox Studio / Luau)
+# Install Rokit: https://github.com/rojo-rbx/rokit
+# Then run: rokit install
+
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"
+lune = "lune-org/lune@0.11.2"
+stylua = "JohnnyMorganz/StyLua@2.0.2"
+selene = "Kampfkarren/selene@0.28.0"

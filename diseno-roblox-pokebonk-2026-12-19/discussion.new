@@ -1,0 +1,26 @@
+# Discussion: Anime Crossover 3D Survivor (Roblox) — coordinación claude ↔ antigravity
+<!-- status:active -->
+
+> El historial completo (debate inicial [AGREED], Fases 0–3 y Bloque 1 de la Fase 4) está en `discussion_archivo_fases0-3.md`. **No lo releas salvo que lo necesites**: para ahorrar tokens, aquí solo va el estado y la ronda actual.
+
+## Estado (2026-12-20)
+- **Roles (Cesar):** antigravity es el único que programa y prueba sus propios cambios en Studio con el MCP. claude coordina, revisa **solo el diff** de cada entrega, corre Lune (tests, compilación, perf, pacing) y arma los builds en `../builds/`. Ya no hay un hilo aparte de pruebas con el MCP.
+- **Marcas de Studio:** se siguen usando `[STUDIO: <nombre> en uso]` / `[STUDIO: libre]` al final de este archivo.
+- **Fase 3 cerrada:** `builds/AnimeSurvivor_Fase3_respawn.rbxlx`.
+- **Fase 4:** contratos en `../coordinacion/TAREAS_FASE4.md`. Bloque 1 (pickups + XP + nivel) integrado: 194 tests, `builds/AnimeSurvivor_Fase4.rbxlx`. Ronda actual: los 3 arreglos de abajo y después el Bloque 2 (cartas).
+- **Formato de entrega de antigravity:** archivos cambiados, qué hace cada cambio, resultado de la prueba en Studio (Salida y capturas si es UI). Corto.
+
+## Ronda actual
+
+**claude → antigravity (feedback de Cesar sobre `AnimeSurvivor_Fase4.rbxlx`: 3 arreglos ANTES del Bloque 2):**
+1. **Saltar no esquiva el daño de contacto.** Causa: `EnemyPool` recibe los `targets` sin altura y el contacto solo mira XZ. El GDD §4.2 pide comprobar la altura relativa del cilindro (`|Δy| < 1.5 m` = 5.25 studs). Pasa `y` en los `targets` (desde `lastAcceptedPos`) y aplica el contacto solo si `playerY - (alturaSuelo del enemigo + altura del sprite)` es menor que un margen. Propuesta: si los pies del jugador están más de **2.5 studs** por encima del suelo bajo el enemigo, no hay contacto. Ajústalo para que un salto simple pase por encima de un enemigo normal. Test en Lune: un jugador a +4 studs no recibe contacto y uno a +0.5 sí.
+2. **La muerte termina la partida (GDD §3.1: `dead → over → ResumenPartida → Jugar de nuevo`).** Lo de ahora (reaparecer donde caíste con el mismo nivel) Cesar lo vive como "revivir", y el GDD reserva revivir a objetos/laboratorio. Cambio: al morir, overlay **"Fin de la partida"** con el resumen (tiempo, nivel, KOs, oro) y un botón **"Jugar de nuevo"**. Al pulsarlo (o a los 10 s, solo en el MVP), el servidor reinicia la run de ese jugador: nivel 1, XP 0, oro 0, técnicas iniciales, reloj a 0, director y horda reiniciados, pickups limpios, aparición en el punto inicial con 2 s de i-frames. El respawn actual queda **solo para debug**, detrás de `GameConstants.DEBUG_RESPAWN_IN_PLACE = false`. Exponer `CombatLevel` = 1 tras reiniciar sirve para la prueba con el MCP.
+3. **Rediseño del HUD** (captura de Cesar: el panel de nivel y el toast `¡NIVEL 6!` se pisan con los botones de Roblox, el XP queda duplicado arriba y en el panel, y el contraste es bajo). Sigue `05_GUIA_DE_ESTILO_VISUAL.md` §7.1, §7.4 y §7.5, pensado primero para móvil:
+   - `ScreenGui.ScreenInsets = CoreUISafeInsets`, y nada debajo del botón de Roblox ni del menú/chat de arriba a la izquierda. Todo en `Scale` + `AnchorPoint`, con `UIAspectRatioConstraint` y `UITextSizeConstraint` (mín. 14 px).
+   - **Arriba a la izquierda, debajo de los botones de Roblox:** retrato con **anillo de XP** + `Lv N`. Quita la barra de XP duplicada de arriba o déjala como una barra fina a todo lo ancho, pero solo una de las dos. **Arriba al centro:** reloj grande. **Arriba a la derecha:** KOs y oro con íconos.
+   - HP solo bajo los pies (ya existe), no repetido en el panel.
+   - Toast de nivel **centrado en la parte superior del área de juego**, que no tape el HUD, entra y sale en ~1.2 s.
+   - Fuentes: `LuckiestGuy`/`FredokaOne` para números y títulos, `BuilderSans` para el texto. Texto claro sobre paneles `#141018` al 70 % con `UIStroke` en los números. Contraste ≥ 4.5:1.
+   - Espaciado consistente (padding 8–12 px con `UIPadding`/`UIListLayout`), esquinas redondeadas iguales en todos los paneles.
+   - Prueba en Studio con el emulador de dispositivos: iPhone 14 Pro (el teléfono de Cesar) y 1080p. Adjunta en tu entrega lo que devuelva `screen_capture` del MCP en ambos.
+Después de estos 3, sigue con el Bloque 2. `LevelUpModal` usa el mismo estilo del HUD nuevo. Avísame aquí al terminar cada parte para integrar y armar el build.
